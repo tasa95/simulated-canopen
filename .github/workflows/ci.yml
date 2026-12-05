@@ -1,0 +1,92 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Toolchain image defined in docker/Dockerfile, built in each job (layers cached by GitHub Actions)
+  CI_IMAGE: simulated-canopen-ci:latest
+
+jobs:
+  build:
+    name: Build (${{ matrix.compiler }}, ${{ matrix.build_type }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [gcc, clang]
+        build_type: [Debug, Release]
+        include:
+          - compiler: gcc
+            cxx: g++
+          - compiler: clang
+            cxx: clang++
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build CI image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/Dockerfile
+          tags: ${{ env.CI_IMAGE }}
+          load: true
+          cache-from: type=gha,scope=ci-image
+          cache-to: type=gha,scope=ci-image,mode=max
+
+      - name: Configure and build
+        run: >
+          docker run --rm -v "$PWD":/src -w /src -e CXX=${{ matrix.cxx }} ${{ env.CI_IMAGE }}
+          sh -c 'cmake -S . -B build -G Ninja
+          -DCMAKE_BUILD_TYPE=${{ matrix.build_type }}
+          -DCMAKE_CXX_FLAGS="-Wall -Wextra -Wpedantic -Werror"
+          && cmake --build build -j'
+
+  # End-to-end tests disabled in CI: the GitHub-hosted runner kernel (e.g. 7.0.0-1020-azure on
+  # Ubuntu 26.04) has no matching linux-modules-extra package, so the vcan module cannot be loaded.
+  # Run them locally with "sudo make vcan-up && make e2e".
+  # Re-enable on a self-hosted runner, or once the vcan module is available on GitHub runners.
+  #
+  # e2e:
+  #   name: End-to-end (vcan)
+  #   runs-on: ubuntu-latest
+  #   needs: build
+  #   steps:
+  #     - uses: actions/checkout@v4
+  #
+  #     # A container shares the host kernel: the vcan module must be loaded on the runner itself.
+  #     - name: Load vcan kernel module on the host
+  #       run: |
+  #         sudo apt-get update
+  #         sudo apt-get install -y "linux-modules-extra-$(uname -r)"
+  #         sudo modprobe vcan
+  #
+  #     - uses: docker/setup-buildx-action@v3
+  #
+  #     - name: Build CI image
+  #       uses: docker/build-push-action@v6
+  #       with:
+  #         context: .
+  #         file: docker/Dockerfile
+  #         tags: ${{ env.CI_IMAGE }}
+  #         load: true
+  #         cache-from: type=gha,scope=ci-image
+  #         cache-to: type=gha,scope=ci-image,mode=max
+  #
+  #     # NET_ADMIN lets the container create vcan0 in its own network namespace.
+  #     - name: Build and run end-to-end smoke test
+  #       run: >
+  #         docker run --rm --cap-add=NET_ADMIN -v "$PWD":/src -w /src ${{ env.CI_IMAGE }}
+  #         sh -c 'make build && make vcan-up CAN_IFACE=vcan0 && make e2e CAN_IFACE=vcan0'

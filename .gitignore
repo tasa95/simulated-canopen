@@ -1,0 +1,6 @@
+# CMake build directories
+build/
+build-*/
+
+# clangd cache
+.cache/

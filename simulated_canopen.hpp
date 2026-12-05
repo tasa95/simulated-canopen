@@ -1,0 +1,122 @@
+#ifndef SIMULATED_CAN_OPEN
+#define SIMULATED_CAN_OPEN
+#include "abstract/isimulated_canopen_subject.hpp"
+#include "simulated_canopen_subject.hpp"
+#include <atomic>
+#include <linux/can.h>
+#include <linux/can/raw.h>
+#include <vector>
+#include <thread>
+#include "events/enmtstate.hpp"
+#include "simulated_canopen_core_listener.hpp"
+
+class SimulatedCanOpen : public ISimulatedCanOpenSubject {
+public:
+    SimulatedCanOpen();
+    SimulatedCanOpen(const char *can_interface, uint8_t nodeID);
+    
+    ~SimulatedCanOpen();
+    
+
+    // Starts the simulated CANopen node threads and processes
+    void Start();
+
+    // Stops all running threads and cleans up resources
+    void Stop();
+
+    // Attaches an observer to receive CANopen events
+    void Attach(ISimulatedCanOpenObserver * observer) override;
+
+    // Detaches an observer from receiving CANopen events
+    void Detach(ISimulatedCanOpenObserver * observer) override;
+
+    // Notifies all attached observers of an event
+    void Notify(std::shared_ptr<ISimulatedCanOpenEvent> event) override;
+
+    // Detaches all observers
+    void DetachFromAll() override;
+
+    // Initializes the CAN socket with the given interface name
+    bool initializeSocket(const char *can_interface);
+
+    // Checks if the producer heartbeat is initialized
+    bool isProducerHeartbeatInitialized() const;
+
+
+
+    // Sends an SDO download response with the given data frame and length
+    // 0x580
+    bool sendSDOFrame(std::vector<uint8_t> &dataframe, uint8_t length, bool isUpload);
+
+    // Stores the heartbeat value
+    void storeHeartbeat(uint32_t heartbeatValue);
+
+    // Marks producer heartbeat as initialized
+    void setProducerHeartbeatInitializedToDone();
+
+    // Checks if device type is initialized
+    bool isDeviceTypeInitialized() const;
+
+    // Marks device type as initialized
+    void setDeviceTypeInitializedToDone();
+
+    // Checks if vendor ID is initialized
+    bool isVendorIDInitialized() const;
+
+    // Marks vendor ID as initialized
+    void setVendorIDInitializedToDone();
+
+    // Checks if product code is initialized
+    bool isProductCodeInitialized() const;
+
+    // Marks product code as initialized
+    void setProductCodeInitializedToDone();
+
+    // Checks if revision number is initialized
+    bool isRevisionNumberInitialized() const;
+
+    // Marks revision number as initialized
+    void setRevisionNumberInitializedToDone();
+
+    // Checks if serial number is initialized
+    bool isSerialNumberInitialized() const;
+
+    // Marks serial number as initialized
+    void setSerialNumberInitializedToDone();
+
+    // Reads data from the CAN socket and returns an event
+    ISimulatedCanOpenEvent* readData();
+
+    // Sets the current NMT state
+    void setCurrentNmtState(eNMTStateEnum state);
+
+    // Sends a heartbeat message
+    void sendHeartbeat();
+
+    bool sendBootSequence();
+    bool sendBootUpMessage();
+    bool isInitialized();
+    struct sockaddr_can addr;
+    int socket_fd;
+    uint8_t nodeID;
+
+    SimulatedCanOpenSubject delegateSimulatedCanOpenSubject;
+    std::shared_ptr<SimulatedCanOpenCoreListener> coreListener;
+    std::atomic<bool> producer_heartbeat_initialized;
+    std::atomic<bool> device_type_initialized;
+    std::atomic<bool> vendor_id_initialized;
+    std::atomic<bool> product_code_initialized;
+    std::atomic<bool> initialized;
+    std::atomic<bool> revision_number_initialized;
+    std::atomic<bool> serial_number_initialized;
+    std::atomic<bool> running;
+    std::thread runningThread;
+    std::thread heartbeatThread;
+    std::thread readingThread;
+    std::atomic<uint32_t> heartbeat;
+
+
+    std::atomic<eNMTStateEnum > currentNmtState;
+
+};
+#endif
