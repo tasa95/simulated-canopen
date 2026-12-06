@@ -11,6 +11,7 @@
 #include <termios.h>
 #include <unistd.h>
 #include <sys/ioctl.h>
+#include <sys/eventfd.h>
 #include <vector>
 #include <cstdint>
 #include "events/pdoframe_receivedevent.hpp"
@@ -23,29 +24,39 @@
 #include "abstract/isimulated_canopen_event.hpp"
 
 
+namespace {
+// Node whose heartbeat or reading thread is the current thread (nullptr on any other thread).
+// Lets Stop() detect that it is called from one of the node's own threads without reading the
+// std::thread objects, which Start() may still be assigning when the thread starts running.
+thread_local const SimulatedCanOpen *currentThreadNode = nullptr;
+}
 
 SimulatedCanOpen::SimulatedCanOpen(const char *can_interface, uint8_t nodeID) : socket_fd(-1), nodeID(nodeID) {
     if (!initializeSocket(can_interface)) {
         std::cerr << "Failed to initialize CAN socket" << std::endl;
     }
+    wake_fd = eventfd(0, EFD_CLOEXEC | EFD_NONBLOCK);
+    if (wake_fd < 0) {
+        std::cerr << "Failed to create the wake-up eventfd" << std::endl;
+    }
     coreListener = std::make_shared<SimulatedCanOpenCoreListener>(*this);
     Attach(coreListener.get());
-
 }
 
 SimulatedCanOpen::~SimulatedCanOpen(){
     std::wcout << "Destruct CanClient";
-    running.store(false);
+    // Stop, wake up and join the threads first: they use the socket, which can only be closed
+    // once they are finished (otherwise select()/read() could run on a closed, or reused, fd).
+    Stop();
+    Detach(coreListener.get());
     if (socket_fd >= 0) {
         close(socket_fd);
+        socket_fd = -1;
     }
-    Detach(coreListener.get());
-    if(heartbeatThread.joinable())
-        heartbeatThread.join();
-    if(readingThread.joinable())
-        readingThread.join();
-
-
+    if (wake_fd >= 0) {
+        close(wake_fd);
+        wake_fd = -1;
+    }
 }
     
 bool SimulatedCanOpen::initializeSocket(const char *can_interface){
@@ -121,14 +132,24 @@ bool SimulatedCanOpen::Start(){
     // Both threads are created here, on the calling thread: the std::thread objects are only
     // ever written by Start() and joined by the destructor, never concurrently.
     heartbeatThread = std::thread([this]() {
+        currentThreadNode = this;
+        std::unique_lock<std::mutex> lock(stopMutex);
         while (running.load()) {
+            lock.unlock();
             sendHeartbeat();
-            std::this_thread::sleep_for(std::chrono::milliseconds(heartbeat.load()));
+            lock.lock();
+            // Interruptible sleep: Stop() wakes it up through stopCv
+            stopCv.wait_for(lock, std::chrono::milliseconds(heartbeat.load()),
+                            [this]() { return !running.load(); });
         }
     });
     readingThread = std::thread([this]() {
+        currentThreadNode = this;
         while (running.load()) {
             std::shared_ptr<ISimulatedCanOpenEvent> event(readData());
+            if (!running.load()) {
+                break;  // woken up by Stop()
+            }
             delegateSimulatedCanOpenSubject.Notify(event);
         }
     });
@@ -245,11 +266,19 @@ ISimulatedCanOpenEvent* SimulatedCanOpen::readData() {
 
     FD_ZERO(&read_fds);
     FD_SET(socket_fd, &read_fds);
+    if (wake_fd >= 0) {
+        FD_SET(wake_fd, &read_fds);
+    }
+    const int max_fd = std::max(socket_fd, wake_fd);
 
     timeout.tv_sec = 10;  // 1 second timeout
     timeout.tv_usec = 0;
 
-    int ret = select(socket_fd + 1, &read_fds, NULL, NULL, &timeout);
+    int ret = select(max_fd + 1, &read_fds, NULL, NULL, &timeout);
+    if (ret > 0 && wake_fd >= 0 && FD_ISSET(wake_fd, &read_fds)) {
+        // Woken up by Stop(): no frame to read
+        return new ErrorFrame_receivedEvent();
+    }
     if (ret <= 0) {
         std::cerr << "Timeout or error while waiting for SDO response" << std::endl;
          auto frame =  new ErrorFrame_receivedEvent ();
@@ -337,8 +366,40 @@ void SimulatedCanOpen::setCurrentNmtState(eNMTStateEnum state){
     currentNmtState.store(state);
 }
 
+void SimulatedCanOpen::requestStop(){
+    {
+        // Change running under stopMutex so that the heartbeat thread cannot miss the notification
+        std::lock_guard<std::mutex> lock(stopMutex);
+        running.store(false);
+    }
+    stopCv.notify_all();
+    if (wake_fd >= 0) {
+        const uint64_t one = 1;
+        if (write(wake_fd, &one, sizeof(one)) != sizeof(one)) {
+            std::cerr << "Failed to wake the reading thread up" << std::endl;
+        }
+    }
+}
+
 void SimulatedCanOpen::Stop(){
-       running.store(false);
+    if (currentThreadNode == this) {
+        // Called from an observer: a thread cannot join itself
+        requestStop();
+        return;
+    }
+    std::lock_guard<std::mutex> lock(lifecycleMutex);
+    requestStop();
+    if (heartbeatThread.joinable())
+        heartbeatThread.join();
+    if (readingThread.joinable())
+        readingThread.join();
+    // Consume the wake-up so that a later Start() does not return from select() immediately
+    if (wake_fd >= 0) {
+        uint64_t value;
+        if (read(wake_fd, &value, sizeof(value)) < 0) {
+            // EAGAIN: nothing to consume
+        }
+    }
 }
 
 

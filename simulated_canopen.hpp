@@ -3,6 +3,7 @@
 #include "abstract/isimulated_canopen_subject.hpp"
 #include "simulated_canopen_subject.hpp"
 #include <atomic>
+#include <condition_variable>
 #include <mutex>
 #include <linux/can.h>
 #include <linux/can/raw.h>
@@ -23,7 +24,9 @@ public:
     // Returns false if the node is already running or if the boot-up frame cannot be sent.
     bool Start();
 
-    // Stops all running threads and cleans up resources
+    // Stops the heartbeat and reading threads and waits for them to finish: once Stop() returns,
+    // no observer is called any more. Called from an observer (i.e. from the reading thread),
+    // it only requests the stop, as a thread cannot join itself.
     void Stop();
 
     // Attaches an observer to receive CANopen events
@@ -98,6 +101,11 @@ public:
     bool sendBootSequence();
     bool sendBootUpMessage();
     bool isInitialized();
+
+private:
+    // Clears running and wakes both threads up, without waiting for them
+    void requestStop();
+public:
     struct sockaddr_can addr;
     int socket_fd;
     uint8_t nodeID;
@@ -115,6 +123,9 @@ public:
     std::atomic<bool> serial_number_initialized{false};
     std::atomic<bool> running{false};
     std::mutex lifecycleMutex;  // serialises Start() and Stop()
+    std::mutex stopMutex;       // protects the change of running seen by stopCv
+    std::condition_variable stopCv;  // wakes the heartbeat thread up on Stop()
+    int wake_fd{-1};            // eventfd that wakes the reading thread up from select() on Stop()
     std::thread heartbeatThread;
     std::thread readingThread;
     std::atomic<uint32_t> heartbeat{250};

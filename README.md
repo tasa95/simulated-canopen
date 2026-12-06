@@ -153,7 +153,6 @@ scripts/             scripts de test
 ## Limitations connues
 
 - Valeurs des réponses SDO codées en dur (vendor ID `0x12345678`, etc.).
-- L'arrêt peut prendre jusqu'à 10 s (timeout du `select` dans le thread de lecture).
 - Le node ID cible des commandes NMT n'est pas vérifié : le nœud réagit à toutes les commandes NMT.
 
 ## Licence
