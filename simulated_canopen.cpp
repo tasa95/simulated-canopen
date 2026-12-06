@@ -29,14 +29,6 @@ SimulatedCanOpen::SimulatedCanOpen(const char *can_interface, uint8_t nodeID) : 
     if (!initializeSocket(can_interface)) {
         std::cerr << "Failed to initialize CAN socket" << std::endl;
     }
-    producer_heartbeat_initialized.store(false);
-    vendor_id_initialized.store(false);
-    product_code_initialized.store(false);
-        initialized.store(false);
-        revision_number_initialized.store(false);
-        serial_number_initialized.store(false);
-        device_type_initialized.store(false);
-        heartbeat.store(250);
     coreListener = std::make_shared<SimulatedCanOpenCoreListener>(*this);
     Attach(coreListener.get());
 
