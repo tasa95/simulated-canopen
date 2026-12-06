@@ -2,7 +2,7 @@
 #include "events/pdoframe_receivedevent.hpp"
 #include "events/sdoframe_receivedevent.hpp"
 #include "events/nmtframe_receivedevent.hpp"
-#include "simulated_canopen_singleton.hpp"
+#include "simulated_canopen.hpp"
 #include "app_example.hpp"
 #include <chrono>
 #include <iostream>
@@ -13,7 +13,6 @@
 AppExample::AppExample(const char* canInterface, uint8_t nodeID) {
 
     simulatedCanOpen = std::make_shared<SimulatedCanOpen>(canInterface, nodeID);
-    SimulatedCanOpenSingleton::init(simulatedCanOpen);
     simulatedCanOpen->Attach(this);
 
 }

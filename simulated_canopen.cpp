@@ -12,7 +12,6 @@
 #include <unistd.h>
 #include <sys/ioctl.h>
 #include <vector>
-#include "simulated_canopen_singleton.hpp"
 #include <cstdint>
 #include "events/pdoframe_receivedevent.hpp"
 #include "events/sdoframe_receivedevent.hpp"
@@ -38,7 +37,7 @@ SimulatedCanOpen::SimulatedCanOpen(const char *can_interface, uint8_t nodeID) : 
         serial_number_initialized.store(false);
         device_type_initialized.store(false);
         heartbeat.store(250);
-    coreListener = std::make_shared<SimulatedCanOpenCoreListener>();
+    coreListener = std::make_shared<SimulatedCanOpenCoreListener>(*this);
     Attach(coreListener.get());
 
 }

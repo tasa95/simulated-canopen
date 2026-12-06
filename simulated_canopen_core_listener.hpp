@@ -3,9 +3,17 @@
 
 #include "abstract/isimulated_canopen_observer.hpp"
 #include "abstract/isimulated_canopen_event.hpp"
+
+class SimulatedCanOpen;
+
+// Built-in observer of a node: answers NMT commands and initialisation SDO requests.
+// It is owned by the node it references, so the reference never dangles.
 class SimulatedCanOpenCoreListener : public ISimulatedCanOpenObserver {
     public:
+    explicit SimulatedCanOpenCoreListener(SimulatedCanOpen &node);
     void Update(std::shared_ptr<ISimulatedCanOpenEvent> event) override;
 
+    private:
+    SimulatedCanOpen &node_;
 };
 #endif

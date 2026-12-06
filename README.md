@@ -8,7 +8,7 @@ répond sur un bus CAN (réel ou virtuel `vcan`) comme le ferait un équipement,
 toutes les trames reçues.
 
 > **Statut : en cours de refactoring.** L'API peut encore changer (abstraction du transport CAN,
-> suppression du singleton, dictionnaire d'objets configurable, tests unitaires GoogleTest).
+> dictionnaire d'objets configurable, tests unitaires GoogleTest).
 
 ## Fonctionnalités
 
@@ -81,7 +81,6 @@ L'exemple n'est compilé que lorsque SimulatedCanOpen est le projet principal
 
 ```cpp
 #include "simulated_canopen.hpp"
-#include "simulated_canopen_singleton.hpp"
 #include "eframe_event.hpp"
 #include "sdoframe_receivedevent.hpp"
 
@@ -96,7 +95,6 @@ public:
 };
 
 auto node = std::make_shared<SimulatedCanOpen>("vcan0", 0x10);  // interface, node ID
-SimulatedCanOpenSingleton::init(node);  // requis par le traitement interne des trames
 MyTestObserver observer;
 node->Attach(&observer);
 node->Start();          // boot-up, puis threads heartbeat et lecture
@@ -148,14 +146,12 @@ events/              événements par type de trame (SDO, PDO, NMT, erreur) et e
 simulated_canopen.*  nœud simulé : socket CAN, boot-up, heartbeat, lecture des trames
 simulated_canopen_core_listener.*  réponses du nœud (états NMT, SDO d'initialisation)
 simulated_canopen_subject.*        liste des observateurs
-simulated_canopen_singleton.*      accès global au nœud (temporaire, voir statut)
 example/             application d'exemple utilisée par le test e2e
 scripts/             scripts de test
 ```
 
 ## Limitations connues
 
-- Un seul nœud simulé par processus (singleton).
 - Valeurs des réponses SDO codées en dur (vendor ID `0x12345678`, etc.).
 - L'arrêt peut prendre jusqu'à 10 s (timeout du `select` dans le thread de lecture).
 - Le node ID cible des commandes NMT n'est pas vérifié : le nœud réagit à toutes les commandes NMT.
