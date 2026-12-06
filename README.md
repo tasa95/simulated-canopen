@@ -158,7 +158,3 @@ scripts/                     test scripts
 
 - Hard-coded SDO response values (vendor ID `0x12345678`, etc.).
 - The target node ID of NMT commands is not checked: the node reacts to every NMT command.
-
-## License
-
-Distributed under the MIT License: see [`LICENSE`](LICENSE).
