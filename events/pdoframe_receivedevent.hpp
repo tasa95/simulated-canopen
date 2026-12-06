@@ -6,16 +6,16 @@
 #include <vector>
 #include <cstdint>
 
-class PDOFrameReceivedEvent : public ISimulatedCanOpenEvent {
+class PdoFrameReceivedEvent : public ISimulatedCanOpenEvent {
    public:
-    PDOFrameReceivedEvent(uint16_t frameCanId,const std::vector<uint8_t>& data);
-    uint8_t getType() override;
-    const std::vector<uint8_t>& getData() const;
-    uint16_t getFrameCanId() const;
+    PdoFrameReceivedEvent(uint16_t frame_can_id,const std::vector<uint8_t>& data);
+    uint8_t GetType() override;
+    const std::vector<uint8_t>& GetData() const;
+    uint16_t GetFrameCanId() const;
 
 private:
-    std::vector<uint8_t> m_data;
-    uint16_t m_frameCanId;
+    std::vector<uint8_t> data_;
+    uint16_t frame_can_id_;
 };
 
 #endif // PDOFRAME_RECEIVEDEVENT_HPP

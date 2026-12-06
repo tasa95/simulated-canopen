@@ -1,15 +1,15 @@
 #include "nmtframe_receivedevent.hpp"
 #include "eframe_event.hpp"
 
-NMTFrameReceivedEvent::NMTFrameReceivedEvent(eNMTMessage nmtMessage)
-	: m_nmtMessage(nmtMessage) {}
+NmtFrameReceivedEvent::NmtFrameReceivedEvent(NmtMessage nmt_message)
+	: nmt_message_(nmt_message) {}
 
-uint8_t NMTFrameReceivedEvent::getType() {
-	return getFrameEventAsInteger(eFrameEvent::NMT_MESSAGE);
+uint8_t NmtFrameReceivedEvent::GetType() {
+	return FrameEventToInteger(FrameEvent::kNmtMessage);
 }
 
-const eNMTMessage& NMTFrameReceivedEvent::getData() const {
-	return m_nmtMessage;
+const NmtMessage& NmtFrameReceivedEvent::GetData() const {
+	return nmt_message_;
 }
 
 

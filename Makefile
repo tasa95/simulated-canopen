@@ -16,7 +16,7 @@ EXAMPLE_BIN := $(BUILD_DIR)/simulated_canopen_example
 .DEFAULT_GOAL := build
 
 .PHONY: help configure build rebuild release run clean distclean \
-        check-root vcan-up vcan-down send-sdo candump e2e
+        check-root vcan-up vcan-down send-sdo candump e2e lint
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | \
@@ -74,3 +74,6 @@ candump: ## Display all frames on CAN_IFACE
 
 e2e: build ## Run the end-to-end smoke test on CAN_IFACE (needs vcan-up)
 	./scripts/e2e_smoke.sh $(EXAMPLE_BIN) $(CAN_IFACE)
+
+lint: build ## Check the naming convention with clang-tidy (see .clang-tidy)
+	clang-tidy -p $(BUILD_DIR) --quiet $(wildcard *.cpp */*.cpp)

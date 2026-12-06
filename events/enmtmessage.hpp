@@ -2,15 +2,15 @@
 #define NMTMESSAGE_ENUM_HPP
 #include <cstdint>
 
-enum class eNMTMessage : uint8_t {
-  kNMT_OP = 1,
-  kNMT_STOP = 2,
-  kNMT_PREOP = 128,
-  kNMT_RESET_APP = 129,
-  kNMT_RESET_COMM = 130,
+enum class NmtMessage : uint8_t {
+  kOperational = 1,
+  kStop = 2,
+  kPreOperational = 128,
+  kResetApp = 129,
+  kResetComm = 130,
 };
 
-constexpr uint8_t getNMTMessageAsInteger(eNMTMessage message) {
+constexpr uint8_t NmtMessageToInteger(NmtMessage message) {
     return static_cast<uint8_t>(message);
 }
 

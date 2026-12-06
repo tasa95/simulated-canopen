@@ -5,16 +5,16 @@
 #include <vector>
 #include <cstdint>
 
-class SDOFrameReceivedEvent : public ISimulatedCanOpenEvent {
+class SdoFrameReceivedEvent : public ISimulatedCanOpenEvent {
    public:
-    SDOFrameReceivedEvent(const std::vector<uint8_t>& data, uint32_t frame_can_id);
-    uint8_t getType() override;
-    const std::vector<uint8_t>& getData() const;
-    uint16_t getFrameCanId();
+    SdoFrameReceivedEvent(const std::vector<uint8_t>& data, uint32_t frame_can_id);
+    uint8_t GetType() override;
+    const std::vector<uint8_t>& GetData() const;
+    uint16_t GetFrameCanId();
 
    private:
-    std::vector<uint8_t> m_data;
-    uint16_t frame_can_id;
+    std::vector<uint8_t> data_;
+    uint16_t frame_can_id_;
 };
 
 #endif // SDOFRAME_RECEIVEDEVENT_HPP

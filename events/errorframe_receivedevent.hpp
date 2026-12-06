@@ -4,11 +4,11 @@
 #include <cstdint>
 
 
-class ErrorFrame_receivedEvent : public ISimulatedCanOpenEvent
+class ErrorFrameReceivedEvent : public ISimulatedCanOpenEvent
 {
 public:
-    ErrorFrame_receivedEvent();
-    uint8_t getType() override;
+    ErrorFrameReceivedEvent();
+    uint8_t GetType() override;
 };
 
 #endif // ERRORFRAME_RECEIVEDEVENT_HPP

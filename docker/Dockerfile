@@ -18,6 +18,7 @@ RUN apt-get update \
         make \
         g++ \
         clang \
+        clang-tidy \
         can-utils \
         iproute2 \
         kmod \

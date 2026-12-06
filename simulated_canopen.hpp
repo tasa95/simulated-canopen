@@ -1,24 +1,36 @@
 #ifndef SIMULATED_CAN_OPEN
 #define SIMULATED_CAN_OPEN
-#include "abstract/isimulated_canopen_subject.hpp"
-#include "simulated_canopen_subject.hpp"
-#include <atomic>
-#include <condition_variable>
-#include <mutex>
-#include <linux/can.h>
-#include <linux/can/raw.h>
-#include <vector>
-#include <thread>
-#include "events/enmtstate.hpp"
-#include "simulated_canopen_core_listener.hpp"
 
+#include <cstdint>
+#include <memory>
+#include <vector>
+#include "abstract/isimulated_canopen_event.hpp"
+#include "abstract/isimulated_canopen_observer.hpp"
+#include "abstract/isimulated_canopen_subject.hpp"
+
+// Implementation, defined in internal/simulated_canopen_impl.hpp (pimpl idiom)
+class SimulatedCanOpenImpl;
+
+// Simulated CANopen slave node on a SocketCAN interface.
+//
+// This header only holds the public API. The whole state (socket, threads, mutexes...) lives in
+// SimulatedCanOpenImpl, reached through an opaque pointer: users neither see nor depend on it,
+// and changing it recompiles the library only, not their code.
 class SimulatedCanOpen : public ISimulatedCanOpenSubject {
 public:
-    // A node needs a CAN interface and a node ID: there is no default constructor
-    SimulatedCanOpen(const char *can_interface, uint8_t nodeID);
-    
-    ~SimulatedCanOpen();
-    
+    SimulatedCanOpen(const char *can_interface, uint8_t node_id);
+
+    // Defined in the .cpp file, where SimulatedCanOpenImpl is a complete type: std::unique_ptr
+    // can only delete a complete type.
+    ~SimulatedCanOpen() override;
+
+    // Neither copyable nor movable: a SimulatedCanOpen always owns a running-capable node.
+    // (The threads capture the Impl, which stays in place, so a move would be possible; it is
+    // not offered, to avoid a moved-from object with a null Impl.)
+    SimulatedCanOpen(const SimulatedCanOpen &) = delete;
+    SimulatedCanOpen &operator=(const SimulatedCanOpen &) = delete;
+    SimulatedCanOpen(SimulatedCanOpen &&) = delete;
+    SimulatedCanOpen &operator=(SimulatedCanOpen &&) = delete;
 
     // Sends the boot-up frame, then starts the heartbeat and reading threads.
     // Returns false if the node is already running or if the boot-up frame cannot be sent.
@@ -29,11 +41,11 @@ public:
     // it only requests the stop, as a thread cannot join itself.
     void Stop();
 
-    // Attaches an observer to receive CANopen events
-    void Attach(ISimulatedCanOpenObserver * observer) override;
+    // Attaches an observer to receive CANopen events (called on the reading thread)
+    void Attach(ISimulatedCanOpenObserver *observer) override;
 
-    // Detaches an observer from receiving CANopen events
-    void Detach(ISimulatedCanOpenObserver * observer) override;
+    // Detaches an observer: once it returns, the observer is no longer called
+    void Detach(ISimulatedCanOpenObserver *observer) override;
 
     // Notifies all attached observers of an event
     void Notify(std::shared_ptr<ISimulatedCanOpenEvent> event) override;
@@ -41,97 +53,14 @@ public:
     // Detaches all observers
     void DetachFromAll() override;
 
-    // Initializes the CAN socket with the given interface name
-    bool initializeSocket(const char *can_interface);
+    // True once the master has configured every initialisation object
+    bool IsInitialized() const;
 
-    // Checks if the producer heartbeat is initialized
-    bool isProducerHeartbeatInitialized() const;
-
-
-
-    // Sends an SDO download response with the given data frame and length
-    // 0x580
-    bool sendSDOFrame(std::vector<uint8_t> &dataframe, uint8_t length, bool isUpload);
-
-    // Stores the heartbeat value
-    void storeHeartbeat(uint32_t heartbeatValue);
-
-    // Marks producer heartbeat as initialized
-    void setProducerHeartbeatInitializedToDone();
-
-    // Checks if device type is initialized
-    bool isDeviceTypeInitialized() const;
-
-    // Marks device type as initialized
-    void setDeviceTypeInitializedToDone();
-
-    // Checks if vendor ID is initialized
-    bool isVendorIDInitialized() const;
-
-    // Marks vendor ID as initialized
-    void setVendorIDInitializedToDone();
-
-    // Checks if product code is initialized
-    bool isProductCodeInitialized() const;
-
-    // Marks product code as initialized
-    void setProductCodeInitializedToDone();
-
-    // Checks if revision number is initialized
-    bool isRevisionNumberInitialized() const;
-
-    // Marks revision number as initialized
-    void setRevisionNumberInitializedToDone();
-
-    // Checks if serial number is initialized
-    bool isSerialNumberInitialized() const;
-
-    // Marks serial number as initialized
-    void setSerialNumberInitializedToDone();
-
-    // Reads data from the CAN socket and returns an event
-    ISimulatedCanOpenEvent* readData();
-
-    // Sets the current NMT state
-    void setCurrentNmtState(eNMTStateEnum state);
-
-    // Sends a heartbeat message
-    void sendHeartbeat();
-
-    bool sendBootSequence();
-    bool sendBootUpMessage();
-    bool isInitialized();
+    // Sends an SDO frame: on 0x600 + node_id if is_upload, on 0x580 + node_id otherwise
+    bool SendSdoFrame(std::vector<uint8_t> &dataframe, uint8_t length, bool is_upload);
 
 private:
-    // Clears running and wakes both threads up, without waiting for them
-    void requestStop();
-public:
-    struct sockaddr_can addr;
-    int socket_fd;
-    uint8_t nodeID;
-
-    SimulatedCanOpenSubject delegateSimulatedCanOpenSubject;
-    std::shared_ptr<SimulatedCanOpenCoreListener> coreListener;
-    // Before C++20 a default-constructed std::atomic holds an indeterminate value:
-    // every atomic needs an explicit initial value.
-    std::atomic<bool> producer_heartbeat_initialized{false};
-    std::atomic<bool> device_type_initialized{false};
-    std::atomic<bool> vendor_id_initialized{false};
-    std::atomic<bool> product_code_initialized{false};
-    std::atomic<bool> initialized{false};
-    std::atomic<bool> revision_number_initialized{false};
-    std::atomic<bool> serial_number_initialized{false};
-    std::atomic<bool> running{false};
-    std::mutex lifecycleMutex;  // serialises Start() and Stop()
-    std::mutex stopMutex;       // protects the change of running seen by stopCv
-    std::condition_variable stopCv;  // wakes the heartbeat thread up on Stop()
-    int wake_fd{-1};            // eventfd that wakes the reading thread up from select() on Stop()
-    std::thread heartbeatThread;
-    std::thread readingThread;
-    std::atomic<uint32_t> heartbeat{250};
-
-
-    std::atomic<eNMTStateEnum> currentNmtState{eNMTStateEnum::kINITIALIZING};
-
+    std::unique_ptr<SimulatedCanOpenImpl> impl_;
 };
+
 #endif

@@ -1,10 +1,10 @@
 #include "errorframe_receivedevent.hpp"
 #include "eframe_event.hpp"
 
-ErrorFrame_receivedEvent::ErrorFrame_receivedEvent(){
+ErrorFrameReceivedEvent::ErrorFrameReceivedEvent(){
 }
 
 
-uint8_t ErrorFrame_receivedEvent::getType(){
-    return getFrameEventAsInteger(eFrameEvent::ERROR);
+uint8_t ErrorFrameReceivedEvent::GetType(){
+    return FrameEventToInteger(FrameEvent::kError);
 }
