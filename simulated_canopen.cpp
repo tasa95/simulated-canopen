@@ -19,7 +19,6 @@
 #include "events/errorframe_receivedevent.hpp"
 #include <thread>
 #include <algorithm>
-#include <list>
 #include "events/eframe_event.hpp"
 #include "abstract/isimulated_canopen_event.hpp"
 
@@ -45,8 +44,6 @@ SimulatedCanOpen::~SimulatedCanOpen(){
         heartbeatThread.join();
     if(readingThread.joinable())
         readingThread.join();
-    if(runningThread.joinable())
-        runningThread.join();
 
 
 }
@@ -104,33 +101,38 @@ void SimulatedCanOpen::sendHeartbeat()
     }
 }
 
-void SimulatedCanOpen::Start(){
-    std::list<eNMTStateEnum> heartbeatState = {
-        eNMTStateEnum::kOPERATIONAL,
-        eNMTStateEnum::kPRE_OPERATIONAL,
-        eNMTStateEnum::kSTOPPED,
-    };
-    if(!sendBootSequence())
-    {
-        std::cerr << "Cannot boot device" << std::endl;
+bool SimulatedCanOpen::Start(){
+    std::lock_guard<std::mutex> lock(lifecycleMutex);
+    if (running.load()) {
+        std::cerr << "SimulatedCanOpen already started" << std::endl;
+        return false;
     }
-    runningThread = std::thread([this]() {
-        heartbeatThread = std::thread([this]() {
-            while (running.load()) {
-                sendHeartbeat();
-                std::this_thread::sleep_for(std::chrono::milliseconds(heartbeat.load()));
-            }
-        });
-        readingThread = std::thread([this]() {
-            while (running.load()) {
-                std::shared_ptr<ISimulatedCanOpenEvent> event = std::shared_ptr<ISimulatedCanOpenEvent>(readData());
-                delegateSimulatedCanOpenSubject.Notify(event);
+    // Threads of a previous run (stopped with Stop()) must be joined before the
+    // std::thread objects are reassigned: assigning a joinable thread calls std::terminate.
+    if (heartbeatThread.joinable())
+        heartbeatThread.join();
+    if (readingThread.joinable())
+        readingThread.join();
 
-            }
-        });
-            
-            std::this_thread::sleep_for(std::chrono::microseconds(100));  // Adjust the sleep duration as needed
+    if (!sendBootSequence()) {
+        std::cerr << "Cannot boot device" << std::endl;
+        return false;
+    }
+    // Both threads are created here, on the calling thread: the std::thread objects are only
+    // ever written by Start() and joined by the destructor, never concurrently.
+    heartbeatThread = std::thread([this]() {
+        while (running.load()) {
+            sendHeartbeat();
+            std::this_thread::sleep_for(std::chrono::milliseconds(heartbeat.load()));
+        }
     });
+    readingThread = std::thread([this]() {
+        while (running.load()) {
+            std::shared_ptr<ISimulatedCanOpenEvent> event(readData());
+            delegateSimulatedCanOpenSubject.Notify(event);
+        }
+    });
+    return true;
 }
 
 

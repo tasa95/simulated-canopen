@@ -3,6 +3,7 @@
 #include "abstract/isimulated_canopen_subject.hpp"
 #include "simulated_canopen_subject.hpp"
 #include <atomic>
+#include <mutex>
 #include <linux/can.h>
 #include <linux/can/raw.h>
 #include <vector>
@@ -18,8 +19,9 @@ public:
     ~SimulatedCanOpen();
     
 
-    // Starts the simulated CANopen node threads and processes
-    void Start();
+    // Sends the boot-up frame, then starts the heartbeat and reading threads.
+    // Returns false if the node is already running or if the boot-up frame cannot be sent.
+    bool Start();
 
     // Stops all running threads and cleans up resources
     void Stop();
@@ -112,7 +114,7 @@ public:
     std::atomic<bool> revision_number_initialized{false};
     std::atomic<bool> serial_number_initialized{false};
     std::atomic<bool> running{false};
-    std::thread runningThread;
+    std::mutex lifecycleMutex;  // serialises Start() and Stop()
     std::thread heartbeatThread;
     std::thread readingThread;
     std::atomic<uint32_t> heartbeat{250};
