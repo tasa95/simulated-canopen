@@ -13,8 +13,8 @@ class SdoFrameReceivedEvent : public ISimulatedCanOpenEvent {
     uint16_t GetFrameCanId();
 
    private:
-    std::vector<uint8_t> m_data;
-    uint16_t frame_can_id;
+    std::vector<uint8_t> data_;
+    uint16_t frame_can_id_;
 };
 
 #endif // SDOFRAME_RECEIVEDEVENT_HPP

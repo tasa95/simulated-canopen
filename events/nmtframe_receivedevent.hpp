@@ -7,12 +7,12 @@
 
 class NmtFrameReceivedEvent : public ISimulatedCanOpenEvent {
 public:
-    NmtFrameReceivedEvent(NmtMessage nmtMessage);
+    NmtFrameReceivedEvent(NmtMessage nmt_message);
     uint8_t GetType() override;
     const NmtMessage& GetData() const;
 
 private:
-    NmtMessage m_nmtMessage;
+    NmtMessage nmt_message_;
 };
 
 #endif // NMTFRAME_RECEIVEDEVENT_HPP

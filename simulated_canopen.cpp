@@ -3,8 +3,8 @@
 
 // Every member forwards to the implementation (pimpl).
 
-SimulatedCanOpen::SimulatedCanOpen(const char *can_interface, uint8_t nodeID)
-    : impl_(std::make_unique<SimulatedCanOpenImpl>(can_interface, nodeID)) {}
+SimulatedCanOpen::SimulatedCanOpen(const char *can_interface, uint8_t node_id)
+    : impl_(std::make_unique<SimulatedCanOpenImpl>(can_interface, node_id)) {}
 
 // Here SimulatedCanOpenImpl is complete, so std::unique_ptr can destroy it
 SimulatedCanOpen::~SimulatedCanOpen() = default;
@@ -37,6 +37,6 @@ bool SimulatedCanOpen::IsInitialized() const {
     return impl_->IsInitialized();
 }
 
-bool SimulatedCanOpen::SendSdoFrame(std::vector<uint8_t> &dataframe, uint8_t length, bool isUpload) {
-    return impl_->SendSdoFrame(dataframe, length, isUpload);
+bool SimulatedCanOpen::SendSdoFrame(std::vector<uint8_t> &dataframe, uint8_t length, bool is_upload) {
+    return impl_->SendSdoFrame(dataframe, length, is_upload);
 }

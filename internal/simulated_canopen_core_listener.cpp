@@ -17,20 +17,20 @@ void SimulatedCanOpenCoreListener::Update(std::shared_ptr<ISimulatedCanOpenEvent
     // Handle the event
     switch(event->GetType()) {
         case static_cast<uint8_t>(FrameEvent::kNmtMessage):{
-            NmtFrameReceivedEvent *NmtEvent = dynamic_cast<NmtFrameReceivedEvent*>(event.get());
-            if (!NmtEvent) {
+            NmtFrameReceivedEvent *nmt_event = dynamic_cast<NmtFrameReceivedEvent*>(event.get());
+            if (!nmt_event) {
                 // GetType() says NMT but the event is of another class: ignore it
                 break;
             }
-            if(NmtEvent->GetData() == NmtMessage::kOperational )
+            if(nmt_event->GetData() == NmtMessage::kOperational )
             {
                 node_.SetCurrentNmtState(NmtState::kOperational);
             }
-            if(NmtEvent->GetData() == NmtMessage::kPreOperational )
+            if(nmt_event->GetData() == NmtMessage::kPreOperational )
             {
                 node_.SetCurrentNmtState(NmtState::kPreOperational);
             }
-            if(NmtEvent->GetData() == NmtMessage::kStop )
+            if(nmt_event->GetData() == NmtMessage::kStop )
             {
                 node_.SetCurrentNmtState(NmtState::kStopped);
             }
@@ -45,9 +45,9 @@ void SimulatedCanOpenCoreListener::Update(std::shared_ptr<ISimulatedCanOpenEvent
             break;
         }
         case static_cast<uint8_t>(FrameEvent::kSdo):{
-            SdoFrameReceivedEvent *sdoEvent = dynamic_cast<SdoFrameReceivedEvent*>(event.get());
-            if (sdoEvent) {
-                const std::vector<uint8_t>& frame = sdoEvent->GetData();
+            SdoFrameReceivedEvent *sdo_event = dynamic_cast<SdoFrameReceivedEvent*>(event.get());
+            if (sdo_event) {
+                const std::vector<uint8_t>& frame = sdo_event->GetData();
                 if (frame.size() > 0) {
                     // 2B 17 10 00 EE 02 00 00 Producer heartbeat
                     // Process the received SDO frame here
@@ -56,7 +56,7 @@ void SimulatedCanOpenCoreListener::Update(std::shared_ptr<ISimulatedCanOpenEvent
                             frame[1] == 0x17 && frame[2] == 0x10 && frame[3] == 0x00) {
                         std::vector<uint8_t> response = {0x60, 0x17, 0x10, 0x00, 0x00, 0x00, 0x00, 0x00};
                         std::this_thread::sleep_for(std::chrono::milliseconds(200));
-                        if(sdoEvent->GetFrameCanId() == 0x600)
+                        if(sdo_event->GetFrameCanId() == 0x600)
                         {
                             node_.SendSdoFrame(response, response.size(),false);
                         }
@@ -64,12 +64,12 @@ void SimulatedCanOpenCoreListener::Update(std::shared_ptr<ISimulatedCanOpenEvent
                         {
                              node_.SendSdoFrame(response, response.size(),true);
                         }
-                        uint32_t heartbeatValue =
+                        uint32_t heartbeat_value =
                                 (static_cast<uint32_t>(frame[4]) | (static_cast<uint32_t>(frame[5]) << 8) |
                                 (static_cast<uint32_t>(frame[6]) << 16) | (static_cast<uint32_t>(frame[7]) << 24));
-                        node_.StoreHeartbeat(heartbeatValue * 3);
+                        node_.StoreHeartbeat(heartbeat_value * 3);
                         node_.SetProducerHeartbeatInitializedToDone();
-                        std::cerr << "Producer heartbeat initialized with value:" << (heartbeatValue * 3) << std::endl;
+                        std::cerr << "Producer heartbeat initialized with value:" << (heartbeat_value * 3) << std::endl;
                         return;
 
                     }
@@ -80,7 +80,7 @@ void SimulatedCanOpenCoreListener::Update(std::shared_ptr<ISimulatedCanOpenEvent
                             frame[6] == 0x00 && frame[7] == 0x00) {
                         std::vector<uint8_t> response = {0x43, 0x00, 0x10, 0x00, 0x92, 0x01, 0x04, 0x00};
                         std::this_thread::sleep_for(std::chrono::milliseconds(200));
-                        if(sdoEvent->GetFrameCanId() == 0x600)
+                        if(sdo_event->GetFrameCanId() == 0x600)
                         {
                             node_.SendSdoFrame(response, response.size(),false);
                         }
@@ -100,7 +100,7 @@ void SimulatedCanOpenCoreListener::Update(std::shared_ptr<ISimulatedCanOpenEvent
                         std::vector<uint8_t> response = {0x43, 0x18, 0x10, 0x01, 0x78, 0x56, 0x34, 0x12};
                         std::string description = "Response Vendor ID";
                         std::this_thread::sleep_for(std::chrono::milliseconds(200));
-                        if(sdoEvent->GetFrameCanId() == 0x600)
+                        if(sdo_event->GetFrameCanId() == 0x600)
                         {
                             node_.SendSdoFrame(response, response.size(),false);
                         }
@@ -120,7 +120,7 @@ void SimulatedCanOpenCoreListener::Update(std::shared_ptr<ISimulatedCanOpenEvent
                         std::vector<uint8_t> response = {0x43, 0x18, 0x10, 0x02, 0x01, 0xEF, 0xCD, 0xAB};
                         std::string description = "Response Product code";
                         std::this_thread::sleep_for(std::chrono::milliseconds(200));
-                        if(sdoEvent->GetFrameCanId() == 0x600)
+                        if(sdo_event->GetFrameCanId() == 0x600)
                         {
                             node_.SendSdoFrame(response, response.size(),false);
                         }
@@ -140,7 +140,7 @@ void SimulatedCanOpenCoreListener::Update(std::shared_ptr<ISimulatedCanOpenEvent
                         std::vector<uint8_t> response = {0x43, 0x18, 0x10, 0x03, 0x03, 0x02, 0x01, 0x00};
                         std::string description = "Revision number code";
                         std::this_thread::sleep_for(std::chrono::milliseconds(200));
-                        if(sdoEvent->GetFrameCanId() == 0x600)
+                        if(sdo_event->GetFrameCanId() == 0x600)
                         {
                             node_.SendSdoFrame(response, response.size(),false);
                         }

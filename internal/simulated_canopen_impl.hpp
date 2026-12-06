@@ -22,7 +22,7 @@
 
 class SimulatedCanOpenImpl {
 public:
-    SimulatedCanOpenImpl(const char *can_interface, uint8_t nodeID);
+    SimulatedCanOpenImpl(const char *can_interface, uint8_t node_id);
     ~SimulatedCanOpenImpl();
 
     // The heartbeat and reading threads capture `this`: the object must never be copied or moved.
@@ -50,13 +50,13 @@ public:
     // True once the master has configured every initialisation object
     bool IsInitialized() const;
 
-    // Sends an SDO frame: on 0x600 + nodeID if isUpload, on 0x580 + nodeID otherwise
-    bool SendSdoFrame(std::vector<uint8_t> &dataframe, uint8_t length, bool isUpload);
+    // Sends an SDO frame: on 0x600 + node_id_ if is_upload, on 0x580 + node_id_ otherwise
+    bool SendSdoFrame(std::vector<uint8_t> &dataframe, uint8_t length, bool is_upload);
 
     // ---- Used by SimulatedCanOpenCoreListener -----------------------------------------------
 
     void SetCurrentNmtState(NmtState state);
-    void StoreHeartbeat(uint32_t heartbeatValue);
+    void StoreHeartbeat(uint32_t heartbeat_value);
 
     bool IsProducerHeartbeatInitialized() const;
     void SetProducerHeartbeatInitializedToDone();
@@ -78,32 +78,32 @@ private:
     void SendHeartbeat();
     // Waits for a frame on the CAN socket and returns the matching event (owned by the caller)
     ISimulatedCanOpenEvent *ReadData();
-    // Clears running and wakes both threads up, without waiting for them
+    // Clears running_ and wakes both threads up, without waiting for them
     void RequestStop();
 
-    struct sockaddr_can addr;
-    UniqueFd socket_fd;         // raw CAN socket, closed automatically
-    uint8_t nodeID;
+    struct sockaddr_can addr_;
+    UniqueFd socket_fd_;         // raw CAN socket, closed automatically
+    uint8_t node_id_;
 
-    SimulatedCanOpenSubject delegateSimulatedCanOpenSubject;
-    std::shared_ptr<SimulatedCanOpenCoreListener> coreListener;
+    SimulatedCanOpenSubject subject_;
+    std::shared_ptr<SimulatedCanOpenCoreListener> core_listener_;
     // Before C++20 a default-constructed std::atomic holds an indeterminate value:
     // every atomic needs an explicit initial value.
-    std::atomic<bool> producer_heartbeat_initialized{false};
-    std::atomic<bool> device_type_initialized{false};
-    std::atomic<bool> vendor_id_initialized{false};
-    std::atomic<bool> product_code_initialized{false};
-    std::atomic<bool> revision_number_initialized{false};
-    std::atomic<bool> serial_number_initialized{false};
-    std::atomic<bool> running{false};
-    std::mutex lifecycleMutex;  // serialises Start() and Stop()
-    std::mutex stopMutex;       // protects the change of running seen by stopCv
-    std::condition_variable stopCv;  // wakes the heartbeat thread up on Stop()
-    UniqueFd wake_fd;           // eventfd that wakes the reading thread up from select() on Stop()
-    std::thread heartbeatThread;
-    std::thread readingThread;
-    std::atomic<uint32_t> heartbeat{250};
-    std::atomic<NmtState> currentNmtState{NmtState::kInitializing};
+    std::atomic<bool> producer_heartbeat_initialized_{false};
+    std::atomic<bool> device_type_initialized_{false};
+    std::atomic<bool> vendor_id_initialized_{false};
+    std::atomic<bool> product_code_initialized_{false};
+    std::atomic<bool> revision_number_initialized_{false};
+    std::atomic<bool> serial_number_initialized_{false};
+    std::atomic<bool> running_{false};
+    std::mutex lifecycle_mutex_;  // serialises Start() and Stop()
+    std::mutex stop_mutex_;       // protects the change of running_ seen by stop_cv_
+    std::condition_variable stop_cv_;  // wakes the heartbeat thread up on Stop()
+    UniqueFd wake_fd_;           // eventfd that wakes the reading thread up from select() on Stop()
+    std::thread heartbeat_thread_;
+    std::thread reading_thread_;
+    std::atomic<uint32_t> heartbeat_ms_{250};
+    std::atomic<NmtState> current_nmt_state_{NmtState::kInitializing};
 };
 
 #endif  // SIMULATED_CAN_OPEN_IMPL_HPP

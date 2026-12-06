@@ -18,7 +18,7 @@ class SimulatedCanOpenImpl;
 // and changing it recompiles the library only, not their code.
 class SimulatedCanOpen : public ISimulatedCanOpenSubject {
 public:
-    SimulatedCanOpen(const char *can_interface, uint8_t nodeID);
+    SimulatedCanOpen(const char *can_interface, uint8_t node_id);
 
     // Defined in the .cpp file, where SimulatedCanOpenImpl is a complete type: std::unique_ptr
     // can only delete a complete type.
@@ -56,8 +56,8 @@ public:
     // True once the master has configured every initialisation object
     bool IsInitialized() const;
 
-    // Sends an SDO frame: on 0x600 + nodeID if isUpload, on 0x580 + nodeID otherwise
-    bool SendSdoFrame(std::vector<uint8_t> &dataframe, uint8_t length, bool isUpload);
+    // Sends an SDO frame: on 0x600 + node_id if is_upload, on 0x580 + node_id otherwise
+    bool SendSdoFrame(std::vector<uint8_t> &dataframe, uint8_t length, bool is_upload);
 
 private:
     std::unique_ptr<SimulatedCanOpenImpl> impl_;
