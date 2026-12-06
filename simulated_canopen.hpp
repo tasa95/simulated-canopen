@@ -14,7 +14,7 @@
 
 class SimulatedCanOpen : public ISimulatedCanOpenSubject {
 public:
-    SimulatedCanOpen();
+    // A node needs a CAN interface and a node ID: there is no default constructor
     SimulatedCanOpen(const char *can_interface, uint8_t nodeID);
     
     ~SimulatedCanOpen();
