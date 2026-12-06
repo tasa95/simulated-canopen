@@ -10,7 +10,6 @@
 #include <sys/types.h>
 #include <termios.h>
 #include <unistd.h>
-#include <sys/ioctl.h>
 #include <sys/eventfd.h>
 #include <vector>
 #include <cstdint>
@@ -60,28 +59,25 @@ SimulatedCanOpen::~SimulatedCanOpen(){
 }
     
 bool SimulatedCanOpen::initializeSocket(const char *can_interface){
-    if (if_nametoindex(can_interface) == 0) {
+    // if_nametoindex() gives the interface index directly: no SIOCGIFINDEX ioctl, hence no copy
+    // of the name into the fixed-size ifr_name buffer (IFNAMSIZ = 16 bytes). It also rejects
+    // names that are too long.
+    const unsigned int ifindex = if_nametoindex(can_interface);
+    if (ifindex == 0) {
         std::cerr << "CAN interface " << can_interface << " does not exist" << std::endl;
         return false;
     }
-    
+
     socket_fd = socket(PF_CAN, SOCK_RAW, CAN_RAW);
     if (socket_fd < 0) {
         std::cerr << "Error while opening socket" << std::endl;
-        return false;
-    }
-
-    struct ifreq ifr;
-    std::strcpy(ifr.ifr_name, can_interface);
-    if (ioctl(socket_fd, SIOCGIFINDEX, &ifr) < 0) {
-        std::cerr << "Error getting interface index for " << can_interface << std::endl;
-        close(socket_fd);
+        socket_fd = -1;
         return false;
     }
 
     std::memset(&addr, 0, sizeof(addr));
     addr.can_family = AF_CAN;
-    addr.can_ifindex = ifr.ifr_ifindex;
+    addr.can_ifindex = static_cast<int>(ifindex);
 
     if (bind(socket_fd, (struct sockaddr *)&addr, sizeof(addr)) < 0) {
         std::cerr << "Error in socket bind" << std::endl;
