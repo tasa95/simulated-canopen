@@ -307,8 +307,8 @@ ISimulatedCanOpenEvent* SimulatedCanOpen::readData() {
             response.assign(frame.data, frame.data + frame.can_dlc);
             auto resultFrame = new PDOFrameReceivedEvent(frame.can_id, response);
             return dynamic_cast<ISimulatedCanOpenEvent *>(resultFrame);
-        } else if (frame.can_id == 0x000) {
-            // Handle NMT if needed
+        } else if (frame.can_id == 0x000 && frame.can_dlc >= 1) {
+            // NMT: the command specifier is data[0]; a frame without data is ignored
             response.assign(frame.data, frame.data + frame.can_dlc);
             switch (static_cast<eNMTMessage>(response[0])) {
                 case eNMTMessage::kNMT_OP:
@@ -335,6 +335,11 @@ bool SimulatedCanOpen::sendSDOFrame(std::vector<uint8_t> &dataframe, uint8_t len
 
     if (length > 8) {
         std::cerr << "SDO length exceeds 8 bytes" << std::endl;
+        return false;
+    }
+
+    if (length > dataframe.size()) {
+        std::cerr << "SDO length exceeds the size of the data" << std::endl;
         return false;
     }
 
