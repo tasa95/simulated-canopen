@@ -55,7 +55,7 @@ public:
 
     // ---- Used by SimulatedCanOpenCoreListener -----------------------------------------------
 
-    void setCurrentNmtState(eNMTStateEnum state);
+    void setCurrentNmtState(NmtState state);
     void storeHeartbeat(uint32_t heartbeatValue);
 
     bool isProducerHeartbeatInitialized() const;
@@ -103,7 +103,7 @@ private:
     std::thread heartbeatThread;
     std::thread readingThread;
     std::atomic<uint32_t> heartbeat{250};
-    std::atomic<eNMTStateEnum> currentNmtState{eNMTStateEnum::kINITIALIZING};
+    std::atomic<NmtState> currentNmtState{NmtState::kInitializing};
 };
 
 #endif  // SIMULATED_CAN_OPEN_IMPL_HPP

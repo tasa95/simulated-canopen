@@ -16,36 +16,36 @@ SimulatedCanOpenCoreListener::SimulatedCanOpenCoreListener(SimulatedCanOpenImpl 
 void SimulatedCanOpenCoreListener::Update(std::shared_ptr<ISimulatedCanOpenEvent> event) {
     // Handle the event
     switch(event->getType()) {
-        case static_cast<uint8_t>(eFrameEvent::NMT_MESSAGE):{
-            NMTFrameReceivedEvent *NmtEvent = dynamic_cast<NMTFrameReceivedEvent*>(event.get());
+        case static_cast<uint8_t>(FrameEvent::kNmtMessage):{
+            NmtFrameReceivedEvent *NmtEvent = dynamic_cast<NmtFrameReceivedEvent*>(event.get());
             if (!NmtEvent) {
                 // getType() says NMT but the event is of another class: ignore it
                 break;
             }
-            if(NmtEvent->getData() == eNMTMessage::kNMT_OP )
+            if(NmtEvent->getData() == NmtMessage::kOperational )
             {
-                node_.setCurrentNmtState(eNMTStateEnum::kOPERATIONAL);
+                node_.setCurrentNmtState(NmtState::kOperational);
             }
-            if(NmtEvent->getData() == eNMTMessage::kNMT_PREOP )
+            if(NmtEvent->getData() == NmtMessage::kPreOperational )
             {
-                node_.setCurrentNmtState(eNMTStateEnum::kPRE_OPERATIONAL);
+                node_.setCurrentNmtState(NmtState::kPreOperational);
             }
-            if(NmtEvent->getData() == eNMTMessage::kNMT_STOP )
+            if(NmtEvent->getData() == NmtMessage::kStop )
             {
-                node_.setCurrentNmtState(eNMTStateEnum::kSTOPPED);
+                node_.setCurrentNmtState(NmtState::kStopped);
             }
             // Handle NMT message
             break;
         }
-        case static_cast<uint8_t>(eFrameEvent::PDO):{
+        case static_cast<uint8_t>(FrameEvent::kPdo):{
 
 
 
             // Handle PDO
             break;
         }
-        case static_cast<uint8_t>(eFrameEvent::SDO):{
-            SDOFrameReceivedEvent *sdoEvent = dynamic_cast<SDOFrameReceivedEvent*>(event.get());
+        case static_cast<uint8_t>(FrameEvent::kSdo):{
+            SdoFrameReceivedEvent *sdoEvent = dynamic_cast<SdoFrameReceivedEvent*>(event.get());
             if (sdoEvent) {
                 const std::vector<uint8_t>& frame = sdoEvent->getData();
                 if (frame.size() > 0) {

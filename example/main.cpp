@@ -25,7 +25,7 @@ int main(int argc, char* argv[]) {
         0x00,
         0x00};
 
-    frameTest->event = std::make_shared<SDOFrameReceivedEvent>(expectedData, 0x600);
+    frameTest->event = std::make_shared<SdoFrameReceivedEvent>(expectedData, 0x600);
     frameTest->response = responseData;
     std::future<bool> frameReceived = frameTest->framePromise.get_future();
 

@@ -59,17 +59,17 @@ std::vector<std::shared_ptr<FrameTest>> AppExample::getFrameTests(){
 }
 
 void AppExample::Update(std::shared_ptr<ISimulatedCanOpenEvent> event){
-    if (!event || event->getType() != getFrameEventAsInteger(eFrameEvent::SDO)) {
+    if (!event || event->getType() != getFrameEventAsInteger(FrameEvent::kSdo)) {
         return;
     }
-    auto* received = dynamic_cast<SDOFrameReceivedEvent*>(event.get());
+    auto* received = dynamic_cast<SdoFrameReceivedEvent*>(event.get());
     if (!received) {
         return;
     }
 
     std::lock_guard<std::mutex> lock(frameTestsMutex);
     for (auto& frameTest : frameTests) {
-        auto* expected = dynamic_cast<SDOFrameReceivedEvent*>(frameTest->event.get());
+        auto* expected = dynamic_cast<SdoFrameReceivedEvent*>(frameTest->event.get());
         if (frameTest->received || !expected || expected->getData() != received->getData()) {
             continue;
         }

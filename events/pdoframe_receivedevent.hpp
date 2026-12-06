@@ -6,9 +6,9 @@
 #include <vector>
 #include <cstdint>
 
-class PDOFrameReceivedEvent : public ISimulatedCanOpenEvent {
+class PdoFrameReceivedEvent : public ISimulatedCanOpenEvent {
    public:
-    PDOFrameReceivedEvent(uint16_t frameCanId,const std::vector<uint8_t>& data);
+    PdoFrameReceivedEvent(uint16_t frameCanId,const std::vector<uint8_t>& data);
     uint8_t getType() override;
     const std::vector<uint8_t>& getData() const;
     uint16_t getFrameCanId() const;

@@ -151,7 +151,7 @@ bool SimulatedCanOpenImpl::sendBootSequence() {
         return false;
     }
     running.store(true);
-    this->currentNmtState.store(eNMTStateEnum::kPRE_OPERATIONAL);
+    this->currentNmtState.store(NmtState::kPreOperational);
     std::cout << "SimulatedCanOpen boot sequence completed successfully" << std::endl;
     return true;
 }
@@ -255,17 +255,17 @@ ISimulatedCanOpenEvent* SimulatedCanOpenImpl::readData() {
     int ret = select(max_fd + 1, &read_fds, NULL, NULL, &timeout);
     if (ret > 0 && wake_fd && FD_ISSET(wake_fd.get(), &read_fds)) {
         // Woken up by Stop(): no frame to read
-        return new ErrorFrame_receivedEvent();
+        return new ErrorFrameReceivedEvent();
     }
     if (ret <= 0) {
         std::cerr << "Timeout or error while waiting for SDO response" << std::endl;
-         auto frame =  new ErrorFrame_receivedEvent ();
+         auto frame =  new ErrorFrameReceivedEvent ();
         return dynamic_cast<ISimulatedCanOpenEvent *>(frame);
     }
     std::vector<uint8_t> response;
     if (read(socket_fd.get(), &frame, sizeof(frame)) != sizeof(frame)) {
         // std::cerr << "Error while reading SDO response" << std::endl;
-        auto frame =  new ErrorFrame_receivedEvent ();
+        auto frame =  new ErrorFrameReceivedEvent ();
         return dynamic_cast<ISimulatedCanOpenEvent *>(frame);
     }
         // Detect SDO, PDO, or NMT Message
@@ -273,39 +273,39 @@ ISimulatedCanOpenEvent* SimulatedCanOpenImpl::readData() {
             (frame.can_id == static_cast<uint>(0x600 + nodeID))) {
             
             response.assign(frame.data, frame.data + frame.can_dlc);
-            SDOFrameReceivedEvent * resultFrame = nullptr;
+            SdoFrameReceivedEvent * resultFrame = nullptr;
             if(frame.can_id == static_cast<uint>(0x580 + nodeID))
             {
-                resultFrame = new SDOFrameReceivedEvent(response, 0x580);
+                resultFrame = new SdoFrameReceivedEvent(response, 0x580);
             }
            else
             {
-                resultFrame = new SDOFrameReceivedEvent(response, 0x600);
+                resultFrame = new SdoFrameReceivedEvent(response, 0x600);
             }
 
             return dynamic_cast<ISimulatedCanOpenEvent *>(resultFrame);
         } else if ((frame.can_id >= 0x180 && frame.can_id <= 0x5FF)) {
             // Handle PDO if needed
             response.assign(frame.data, frame.data + frame.can_dlc);
-            auto resultFrame = new PDOFrameReceivedEvent(frame.can_id, response);
+            auto resultFrame = new PdoFrameReceivedEvent(frame.can_id, response);
             return dynamic_cast<ISimulatedCanOpenEvent *>(resultFrame);
         } else if (frame.can_id == 0x000 && frame.can_dlc >= 1) {
             // NMT: the command specifier is data[0]; a frame without data is ignored
             response.assign(frame.data, frame.data + frame.can_dlc);
-            switch (static_cast<eNMTMessage>(response[0])) {
-                case eNMTMessage::kNMT_OP:
-                case eNMTMessage::kNMT_STOP:
-                case eNMTMessage::kNMT_PREOP:
-                case eNMTMessage::kNMT_RESET_APP:
-                case eNMTMessage::kNMT_RESET_COMM: {
-                    auto resultFrame = new NMTFrameReceivedEvent(static_cast<eNMTMessage>(response[0]));
+            switch (static_cast<NmtMessage>(response[0])) {
+                case NmtMessage::kOperational:
+                case NmtMessage::kStop:
+                case NmtMessage::kPreOperational:
+                case NmtMessage::kResetApp:
+                case NmtMessage::kResetComm: {
+                    auto resultFrame = new NmtFrameReceivedEvent(static_cast<NmtMessage>(response[0]));
                     return dynamic_cast<ISimulatedCanOpenEvent *>(resultFrame);
                 }
                 default:
                     break;
             }
         }
-        auto unknownFrame = new ErrorFrame_receivedEvent();
+        auto unknownFrame = new ErrorFrameReceivedEvent();
         return dynamic_cast<ISimulatedCanOpenEvent *>(unknownFrame);
 }
 
@@ -345,7 +345,7 @@ bool SimulatedCanOpenImpl::sendSDOFrame(std::vector<uint8_t> &dataframe, uint8_t
     return true;
 }
 
-void SimulatedCanOpenImpl::setCurrentNmtState(eNMTStateEnum state){
+void SimulatedCanOpenImpl::setCurrentNmtState(NmtState state){
     currentNmtState.store(state);
 }
 
