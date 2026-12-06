@@ -146,6 +146,7 @@ events/              événements par type de trame (SDO, PDO, NMT, erreur) et e
 simulated_canopen.*  nœud simulé : socket CAN, boot-up, heartbeat, lecture des trames
 simulated_canopen_core_listener.*  réponses du nœud (états NMT, SDO d'initialisation)
 simulated_canopen_subject.*        liste des observateurs
+unique_fd.hpp                      RAII d'un descripteur de fichier (socket CAN, eventfd)
 example/             application d'exemple utilisée par le test e2e
 scripts/             scripts de test
 ```

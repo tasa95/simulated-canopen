@@ -10,6 +10,7 @@
 #include <vector>
 #include <thread>
 #include "events/enmtstate.hpp"
+#include "unique_fd.hpp"
 #include "simulated_canopen_core_listener.hpp"
 
 class SimulatedCanOpen : public ISimulatedCanOpenSubject {
@@ -114,7 +115,7 @@ private:
     void requestStop();
 public:
     struct sockaddr_can addr;
-    int socket_fd;
+    UniqueFd socket_fd;         // raw CAN socket, closed automatically
     uint8_t nodeID;
 
     SimulatedCanOpenSubject delegateSimulatedCanOpenSubject;
@@ -132,7 +133,7 @@ public:
     std::mutex lifecycleMutex;  // serialises Start() and Stop()
     std::mutex stopMutex;       // protects the change of running seen by stopCv
     std::condition_variable stopCv;  // wakes the heartbeat thread up on Stop()
-    int wake_fd{-1};            // eventfd that wakes the reading thread up from select() on Stop()
+    UniqueFd wake_fd;           // eventfd that wakes the reading thread up from select() on Stop()
     std::thread heartbeatThread;
     std::thread readingThread;
     std::atomic<uint32_t> heartbeat{250};

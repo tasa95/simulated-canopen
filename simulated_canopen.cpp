@@ -30,12 +30,12 @@ namespace {
 thread_local const SimulatedCanOpen *currentThreadNode = nullptr;
 }
 
-SimulatedCanOpen::SimulatedCanOpen(const char *can_interface, uint8_t nodeID) : socket_fd(-1), nodeID(nodeID) {
+SimulatedCanOpen::SimulatedCanOpen(const char *can_interface, uint8_t nodeID) : nodeID(nodeID) {
     if (!initializeSocket(can_interface)) {
         std::cerr << "Failed to initialize CAN socket" << std::endl;
     }
-    wake_fd = eventfd(0, EFD_CLOEXEC | EFD_NONBLOCK);
-    if (wake_fd < 0) {
+    wake_fd.reset(eventfd(0, EFD_CLOEXEC | EFD_NONBLOCK));
+    if (!wake_fd) {
         std::cerr << "Failed to create the wake-up eventfd" << std::endl;
     }
     coreListener = std::make_shared<SimulatedCanOpenCoreListener>(*this);
@@ -46,16 +46,10 @@ SimulatedCanOpen::~SimulatedCanOpen(){
     std::wcout << "Destruct CanClient";
     // Stop, wake up and join the threads first: they use the socket, which can only be closed
     // once they are finished (otherwise select()/read() could run on a closed, or reused, fd).
+    // The UniqueFd members close the descriptors afterwards: members are destroyed after the
+    // destructor body has run.
     Stop();
     Detach(coreListener.get());
-    if (socket_fd >= 0) {
-        close(socket_fd);
-        socket_fd = -1;
-    }
-    if (wake_fd >= 0) {
-        close(wake_fd);
-        wake_fd = -1;
-    }
 }
     
 bool SimulatedCanOpen::initializeSocket(const char *can_interface){
@@ -68,10 +62,10 @@ bool SimulatedCanOpen::initializeSocket(const char *can_interface){
         return false;
     }
 
-    socket_fd = socket(PF_CAN, SOCK_RAW, CAN_RAW);
-    if (socket_fd < 0) {
+    // Local owner until the socket is fully set up: every error path below closes it on return
+    UniqueFd sock(socket(PF_CAN, SOCK_RAW, CAN_RAW));
+    if (!sock) {
         std::cerr << "Error while opening socket" << std::endl;
-        socket_fd = -1;
         return false;
     }
 
@@ -79,18 +73,17 @@ bool SimulatedCanOpen::initializeSocket(const char *can_interface){
     addr.can_family = AF_CAN;
     addr.can_ifindex = static_cast<int>(ifindex);
 
-    if (bind(socket_fd, (struct sockaddr *)&addr, sizeof(addr)) < 0) {
+    if (bind(sock.get(), (struct sockaddr *)&addr, sizeof(addr)) < 0) {
         std::cerr << "Error in socket bind" << std::endl;
-        close(socket_fd);
-        socket_fd = -1;
         return false;
     }
+    socket_fd = std::move(sock);
     return true;
 }
 
 void SimulatedCanOpen::sendHeartbeat()
 {
-    if (socket_fd < 0) {
+    if (!socket_fd) {
         std::cerr << "Socket not initialized" << std::endl;
         std::cerr << "Cannot send heartbeat" << std::endl;
         return;
@@ -101,7 +94,7 @@ void SimulatedCanOpen::sendHeartbeat()
     frame.can_dlc = 1;                      // Heartbeat message has 1 byte of data
     frame.data[0] = static_cast<uint8_t>(currentNmtState.load());
 
-    if (write(socket_fd, &frame, sizeof(frame)) != sizeof(frame)) {
+    if (write(socket_fd.get(), &frame, sizeof(frame)) != sizeof(frame)) {
         std::cerr << "Error while sending Heartbeat frame" << std::endl;
         std::cerr << "Cannot send heartbeat" << std::endl;
         return;
@@ -165,7 +158,7 @@ bool SimulatedCanOpen::sendBootSequence() {
 }
 
 bool SimulatedCanOpen::sendBootUpMessage() {
-    if (socket_fd < 0) {
+    if (!socket_fd) {
         std::cerr << "Socket not initialized" << std::endl;
         return false;
     }
@@ -176,7 +169,7 @@ bool SimulatedCanOpen::sendBootUpMessage() {
     frame.can_dlc = 1;                      // Boot-up message has 1 byte of data
     frame.data[0] = 0x00;                   // Boot-up message data is 0x00
 
-    if (write(socket_fd, &frame, sizeof(frame)) != sizeof(frame)) {
+    if (write(socket_fd.get(), &frame, sizeof(frame)) != sizeof(frame)) {
         std::cerr << "Error while sending Boot-up frame" << std::endl;
         return false;
     }
@@ -261,17 +254,17 @@ ISimulatedCanOpenEvent* SimulatedCanOpen::readData() {
     struct timeval timeout;
 
     FD_ZERO(&read_fds);
-    FD_SET(socket_fd, &read_fds);
-    if (wake_fd >= 0) {
-        FD_SET(wake_fd, &read_fds);
+    FD_SET(socket_fd.get(), &read_fds);
+    if (wake_fd) {
+        FD_SET(wake_fd.get(), &read_fds);
     }
-    const int max_fd = std::max(socket_fd, wake_fd);
+    const int max_fd = std::max(socket_fd.get(), wake_fd.get());
 
     timeout.tv_sec = 10;  // 1 second timeout
     timeout.tv_usec = 0;
 
     int ret = select(max_fd + 1, &read_fds, NULL, NULL, &timeout);
-    if (ret > 0 && wake_fd >= 0 && FD_ISSET(wake_fd, &read_fds)) {
+    if (ret > 0 && wake_fd && FD_ISSET(wake_fd.get(), &read_fds)) {
         // Woken up by Stop(): no frame to read
         return new ErrorFrame_receivedEvent();
     }
@@ -281,7 +274,7 @@ ISimulatedCanOpenEvent* SimulatedCanOpen::readData() {
         return dynamic_cast<ISimulatedCanOpenEvent *>(frame);
     }
     std::vector<uint8_t> response;
-    if (read(socket_fd, &frame, sizeof(frame)) != sizeof(frame)) {
+    if (read(socket_fd.get(), &frame, sizeof(frame)) != sizeof(frame)) {
         // std::cerr << "Error while reading SDO response" << std::endl;
         auto frame =  new ErrorFrame_receivedEvent ();
         return dynamic_cast<ISimulatedCanOpenEvent *>(frame);
@@ -328,7 +321,7 @@ ISimulatedCanOpenEvent* SimulatedCanOpen::readData() {
 }
 
 bool SimulatedCanOpen::sendSDOFrame(std::vector<uint8_t> &dataframe, uint8_t length, bool isUpload) {
-    if (socket_fd < 0) {
+    if (!socket_fd) {
         std::cerr << "Socket not initialized" << std::endl;
         return false;
     }
@@ -354,7 +347,7 @@ bool SimulatedCanOpen::sendSDOFrame(std::vector<uint8_t> &dataframe, uint8_t len
     }
     std::cout << std::dec << std::setfill(' ') << std::endl;
 
-    if (write(socket_fd, &frame, sizeof(frame)) != sizeof(frame)) {
+    if (write(socket_fd.get(), &frame, sizeof(frame)) != sizeof(frame)) {
         std::cerr << "Error while sending SDO frame" << std::endl;
         return false;
     }
@@ -374,9 +367,9 @@ void SimulatedCanOpen::requestStop(){
         running.store(false);
     }
     stopCv.notify_all();
-    if (wake_fd >= 0) {
+    if (wake_fd) {
         const uint64_t one = 1;
-        if (write(wake_fd, &one, sizeof(one)) != sizeof(one)) {
+        if (write(wake_fd.get(), &one, sizeof(one)) != sizeof(one)) {
             std::cerr << "Failed to wake the reading thread up" << std::endl;
         }
     }
@@ -395,9 +388,9 @@ void SimulatedCanOpen::Stop(){
     if (readingThread.joinable())
         readingThread.join();
     // Consume the wake-up so that a later Start() does not return from select() immediately
-    if (wake_fd >= 0) {
+    if (wake_fd) {
         uint64_t value;
-        if (read(wake_fd, &value, sizeof(value)) < 0) {
+        if (read(wake_fd.get(), &value, sizeof(value)) < 0) {
             // EAGAIN: nothing to consume
         }
     }
