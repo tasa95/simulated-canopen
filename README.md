@@ -2,29 +2,28 @@
 
 [![CI](https://github.com/tasa95/simulated-canopen/actions/workflows/ci.yml/badge.svg)](https://github.com/tasa95/simulated-canopen/actions/workflows/ci.yml)
 
-Bibliothèque C++17 qui simule un **nœud esclave CANopen** sur SocketCAN (Linux). Elle sert à écrire des
-tests unitaires et des tests de bout en bout d'un maître CANopen sans matériel réel : le nœud simulé
-répond sur un bus CAN (réel ou virtuel `vcan`) comme le ferait un équipement, et le test observe
-toutes les trames reçues.
+C++17 library that simulates a **CANopen slave node** on SocketCAN (Linux). It is meant for writing
+unit and end-to-end tests of a CANopen master without real hardware: the simulated node answers on a
+CAN bus (real or virtual `vcan`) as a device would, and the test observes every frame it receives.
 
-> **Statut : en cours de refactoring.** L'API peut encore changer (abstraction du transport CAN,
-> dictionnaire d'objets configurable, tests unitaires GoogleTest).
+> **Status: being refactored.** The API may still change (CAN transport abstraction, configurable
+> object dictionary, GoogleTest unit tests).
 
-## Fonctionnalités
+## Features
 
-| Fonction | CANopen | COB-ID |
+| Feature | CANopen | COB-ID |
 |---|---|---|
-| Trame de boot-up au démarrage | NMT error control | `0x700 + nodeID`, data `00` |
-| Heartbeat périodique (état NMT courant) | NMT error control | `0x700 + nodeID` |
-| Changement d'état NMT (Operational, Pre-operational, Stopped) | NMT | `0x000` |
-| Réponses SDO d'initialisation : heartbeat producteur `1017h`, device type `1000h`, identité `1018h` sous-index 1 à 3 | SDO | requête `0x600 + nodeID`, réponse `0x580 + nodeID` |
-| Diffusion de chaque trame reçue (SDO, PDO, NMT, erreur) aux observateurs | – | – |
+| Boot-up frame at start-up | NMT error control | `0x700 + nodeID`, data `00` |
+| Periodic heartbeat (current NMT state) | NMT error control | `0x700 + nodeID` |
+| NMT state changes (Operational, Pre-operational, Stopped) | NMT | `0x000` |
+| Initialisation SDO responses: producer heartbeat `1017h`, device type `1000h`, identity `1018h` sub-indexes 1 to 3 | SDO | request `0x600 + nodeID`, response `0x580 + nodeID` |
+| Every received frame (SDO, PDO, NMT, error) forwarded to the observers | – | – |
 
-## Prérequis
+## Requirements
 
-- Linux avec SocketCAN (module `vcan` pour un bus virtuel)
-- CMake ≥ 3.14, un compilateur C++17 (GCC ou Clang), Ninja (optionnel)
-- `can-utils` pour `cansend` et `candump` (optionnel, utile pour les tests manuels)
+- Linux with SocketCAN (`vcan` module for a virtual bus)
+- CMake ≥ 3.14, a C++17 compiler (GCC or Clang), Ninja (optional)
+- `can-utils` for `cansend` and `candump` (optional, handy for manual tests)
 
 ```bash
 # Fedora
@@ -33,52 +32,52 @@ sudo dnf install cmake ninja-build gcc-c++ can-utils
 sudo apt install cmake ninja-build g++ can-utils
 ```
 
-## Compilation
+## Building
 
-Le `Makefile` racine pilote CMake : `make help` liste toutes les cibles.
+The top-level `Makefile` drives CMake: `make help` lists every target.
 
 ```bash
-make            # configure (si besoin) et compile dans build/
-make release    # compile en Release dans build-release/
-make rebuild    # repart de zéro
-make lint       # vérifie la convention de nommage (clang-tidy, voir .clang-tidy)
+make            # configure (if needed) and build into build/
+make release    # build in Release mode into build-release/
+make rebuild    # build from scratch
+make lint       # check the naming convention (clang-tidy, see .clang-tidy)
 ```
 
-Ou directement avec CMake :
+Or with CMake directly:
 
 ```bash
 cmake -S . -B build -G Ninja
 cmake --build build
 ```
 
-Le build génère `build/compile_commands.json`, que clangd (VS Code) utilise automatiquement.
+The build generates `build/compile_commands.json`, which clangd (VS Code) picks up automatically.
 
-## Essayer sur un bus virtuel
+## Trying it on a virtual bus
 
 ```bash
-sudo make vcan-up     # crée et active vcan0 (doit être lancé avec sudo)
-make candump          # terminal 1 : affiche les trames du bus
-make run              # terminal 2 : lance le nœud simulé (node ID 0x10)
-make send-sdo         # terminal 3 : envoie 610#2F00100000000000
+sudo make vcan-up     # create and bring up vcan0 (must be run with sudo)
+make candump          # terminal 1: display the frames on the bus
+make run              # terminal 2: start the simulated node (node ID 0x10)
+make send-sdo         # terminal 3: send 610#2F00100000000000
 ```
 
-Le nœud répond `590#6000100000000000` et l'exemple se termine avec succès. `sudo make vcan-down`
-supprime l'interface. Les cibles qui demandent root vérifient l'UID et s'arrêtent si elles ne sont
-pas lancées avec `sudo`.
+The node answers `590#6000100000000000` and the example exits successfully. `sudo make vcan-down`
+deletes the interface. The targets that need root check the UID and stop if they are not run with
+`sudo`.
 
-## Utilisation dans un projet
+## Using it in a project
 
-### Intégration CMake
+### CMake integration
 
 ```cmake
 add_subdirectory(SimulatedCanOpen)
 target_link_libraries(my_tests PRIVATE SIMULATED_CAN_OPEN)
 ```
 
-L'exemple n'est compilé que lorsque SimulatedCanOpen est le projet principal
+The example is only built when SimulatedCanOpen is the top-level project
 (option `SIMULATED_CAN_OPEN_BUILD_EXAMPLE`).
 
-### Observer les trames reçues
+### Observing the received frames
 
 ```cpp
 #include "simulated_canopen.hpp"
@@ -90,7 +89,7 @@ public:
     void Update(std::shared_ptr<ISimulatedCanOpenEvent> event) override {
         if (event->GetType() == FrameEventToInteger(FrameEvent::kSdo)) {
             auto* sdo = dynamic_cast<SdoFrameReceivedEvent*>(event.get());
-            // sdo->GetData() : les 8 octets, sdo->GetFrameCanId() : 0x600 (requête) ou 0x580 (réponse)
+            // sdo->GetData(): the 8 bytes, sdo->GetFrameCanId(): 0x600 (request) or 0x580 (response)
         }
     }
 };
@@ -98,68 +97,68 @@ public:
 auto node = std::make_shared<SimulatedCanOpen>("vcan0", 0x10);  // interface, node ID
 MyTestObserver observer;
 node->Attach(&observer);
-node->Start();          // boot-up, puis threads heartbeat et lecture
-// ... scénario de test ...
+node->Start();          // boot-up, then heartbeat and reading threads
+// ... test scenario ...
 node->Stop();
 node->Detach(&observer);
 ```
 
-`Update()` est appelé depuis le thread de lecture : protéger les données partagées avec le thread
-du test (voir [`example/app_example.cpp`](example/app_example.cpp), qui utilise un `std::mutex` et une
-`std::promise` pour attendre une trame précise).
+`Update()` is called on the reading thread: protect any data shared with the test thread (see
+[`example/app_example.cpp`](example/app_example.cpp), which uses a `std::mutex` and a
+`std::promise` to wait for a given frame).
 
 ## Tests
 
-| Type | Commande | Description |
+| Type | Command | Description |
 |---|---|---|
-| Bout en bout | `make e2e` | Lance l'exemple sur `vcan0`, vérifie la trame de boot-up, envoie une requête SDO et vérifie la réponse ([`scripts/e2e_smoke.sh`](scripts/e2e_smoke.sh)). Nécessite `sudo make vcan-up`. |
-| Unitaires | à venir | GoogleTest + CTest, avec un transport CAN en mémoire. |
+| End-to-end | `make e2e` | Runs the example on `vcan0`, checks the boot-up frame, sends an SDO request and checks the response ([`scripts/e2e_smoke.sh`](scripts/e2e_smoke.sh)). Requires `sudo make vcan-up`. |
+| Unit | to come | GoogleTest + CTest, with an in-memory CAN transport. |
 
-## Intégration continue
+## Continuous integration
 
-Le workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) s'exécute à chaque push sur `main`
-et sur chaque pull request :
+The [`.github/workflows/ci.yml`](.github/workflows/ci.yml) workflow runs on every push to `main`
+and on every pull request:
 
-- **build** : GCC et Clang, Debug et Release, avec `-Wall -Wextra -Wpedantic -Werror` ;
-- **lint** : convention de nommage Google vérifiée par clang-tidy (`make lint`, voir [`.clang-tidy`](.clang-tidy)) ;
-- **e2e** : *désactivé en CI pour l'instant* (job commenté). Le noyau des runners GitHub n'a pas de
-  paquet `linux-modules-extra` correspondant, donc le module `vcan` n'y est pas disponible.
-  Lancer ces tests en local avec `sudo make vcan-up && make e2e`.
+- **build**: GCC and Clang, Debug and Release, with `-Wall -Wextra -Wpedantic -Werror`;
+- **lint**: Google naming convention checked by clang-tidy (`make lint`, see [`.clang-tidy`](.clang-tidy));
+- **e2e**: *disabled in CI for now* (commented-out job). The GitHub runner kernel has no matching
+  `linux-modules-extra` package, so the `vcan` module is not available there.
+  Run these tests locally with `sudo make vcan-up && make e2e`.
 
-Toutes les étapes tournent dans l'image définie par [`docker/Dockerfile`](docker/Dockerfile)
-(Ubuntu 24.04, CMake, Ninja, GCC, Clang, clang-tidy, can-utils). Pour les tests e2e, le module noyau `vcan`
-doit être chargé sur l'hôte, car un conteneur partage le noyau de l'hôte. Pour reproduire la CI en
-local (`podman` s'utilise de la même façon) :
+Every step runs in the image defined by [`docker/Dockerfile`](docker/Dockerfile)
+(Ubuntu 24.04, CMake, Ninja, GCC, Clang, clang-tidy, can-utils). For the e2e tests, the `vcan` kernel
+module must be loaded on the host, as a container shares the host kernel. To reproduce the CI
+locally (`podman` works the same way):
 
 ```bash
 docker build -t simulated-canopen-ci -f docker/Dockerfile .
 docker run --rm -v "$PWD":/src -w /src simulated-canopen-ci make
 
-# e2e : le module vcan doit être chargé sur l'hôte (sudo modprobe vcan)
+# e2e: the vcan module must be loaded on the host (sudo modprobe vcan)
 docker run --rm --cap-add=NET_ADMIN -v "$PWD":/src -w /src simulated-canopen-ci \
     sh -c 'make vcan-up && make e2e'
 ```
 
-## Structure du projet
+## Project layout
 
 ```
-abstract/            interfaces Observer / Subject / Event
-events/              événements par type de trame (SDO, PDO, NMT, erreur) et enums CANopen
-simulated_canopen.*  API publique du nœud simulé (façade pimpl, seul en-tête à inclure)
-internal/            implémentation, non exposée aux utilisateurs :
-  simulated_canopen_impl.*           socket CAN, boot-up, heartbeat, lecture des trames
-  simulated_canopen_core_listener.*  réponses du nœud (états NMT, SDO d'initialisation)
-simulated_canopen_subject.*        liste des observateurs
-unique_fd.*                        RAII d'un descripteur de fichier (socket CAN, eventfd)
-example/             application d'exemple utilisée par le test e2e
-scripts/             scripts de test
+abstract/                    Observer / Subject / Event interfaces
+events/                      events per frame type (SDO, PDO, NMT, error) and CANopen enums
+simulated_canopen.*          public API of the simulated node (pimpl facade, the only header to include)
+internal/                    implementation, not exposed to users:
+  simulated_canopen_impl.*            CAN socket, boot-up, heartbeat, frame reading
+  simulated_canopen_core_listener.*   node responses (NMT states, initialisation SDOs)
+simulated_canopen_subject.*  list of observers
+unique_fd.*                  RAII owner of a file descriptor (CAN socket, eventfd)
+example/                     example application used by the e2e test
+scripts/                     test scripts
 ```
 
-## Limitations connues
+## Known limitations
 
-- Valeurs des réponses SDO codées en dur (vendor ID `0x12345678`, etc.).
-- Le node ID cible des commandes NMT n'est pas vérifié : le nœud réagit à toutes les commandes NMT.
+- Hard-coded SDO response values (vendor ID `0x12345678`, etc.).
+- The target node ID of NMT commands is not checked: the node reacts to every NMT command.
 
-## Licence
+## License
 
-Distribué sous licence MIT : voir [`LICENSE`](LICENSE).
+Distributed under the MIT License: see [`LICENSE`](LICENSE).
