@@ -18,7 +18,14 @@ public:
     SimulatedCanOpen(const char *can_interface, uint8_t nodeID);
     
     ~SimulatedCanOpen();
-    
+
+    // Neither copyable nor movable: the heartbeat and reading threads capture `this`, so a copy
+    // or a moved-from object would leave them running on the wrong object. The socket and the
+    // threads cannot be shared or transferred either.
+    SimulatedCanOpen(const SimulatedCanOpen &) = delete;
+    SimulatedCanOpen &operator=(const SimulatedCanOpen &) = delete;
+    SimulatedCanOpen(SimulatedCanOpen &&) = delete;
+    SimulatedCanOpen &operator=(SimulatedCanOpen &&) = delete;
 
     // Sends the boot-up frame, then starts the heartbeat and reading threads.
     // Returns false if the node is already running or if the boot-up frame cannot be sent.
