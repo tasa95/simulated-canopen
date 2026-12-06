@@ -25,6 +25,7 @@ target_sources(${PROJECT_NAME} PRIVATE
     internal/simulated_canopen_impl.cpp
     internal/simulated_canopen_core_listener.cpp
     simulated_canopen_subject.cpp
+    unique_fd.cpp
     events/nmtframe_receivedevent.cpp
     events/pdoframe_receivedevent.cpp
     events/sdoframe_receivedevent.cpp
