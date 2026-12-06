@@ -1,0 +1,42 @@
+# Naming convention: Google C++ Style Guide (https://google.github.io/styleguide/cppguide.html#Naming)
+#
+#   Types (class, struct, enum, alias)   PascalCase          SimulatedCanOpen
+#   Functions and methods                PascalCase          Start(), SendSdoFrame()
+#   Variables and parameters             snake_case          node_id
+#   Class data members                   snake_case_         socket_fd_
+#   Struct data members                  snake_case          response
+#   Constants (constexpr, static const)  kPascalCase         kNodeId
+#   Enumerators                          kPascalCase         kOperational
+#   Macros                               UPPER_CASE          SIMULATED_CAN_OPEN_HPP
+#
+# Acronyms are written as words (SdoFrame, not SDOFrame): clang-tidy cannot check it.
+Checks: '-*,readability-identifier-naming'
+WarningsAsErrors: '*'
+# Every non-system header (system headers are never reported)
+HeaderFilterRegex: '.*'
+CheckOptions:
+  - { key: readability-identifier-naming.NamespaceCase,          value: lower_case }
+  - { key: readability-identifier-naming.ClassCase,              value: CamelCase  }
+  - { key: readability-identifier-naming.StructCase,             value: CamelCase  }
+  - { key: readability-identifier-naming.EnumCase,               value: CamelCase  }
+  - { key: readability-identifier-naming.TypeAliasCase,          value: CamelCase  }
+  - { key: readability-identifier-naming.TypedefCase,            value: CamelCase  }
+  - { key: readability-identifier-naming.FunctionCase,           value: CamelCase  }
+  - { key: readability-identifier-naming.MethodCase,             value: CamelCase  }
+  - { key: readability-identifier-naming.VariableCase,           value: lower_case }
+  - { key: readability-identifier-naming.ParameterCase,          value: lower_case }
+  - { key: readability-identifier-naming.LocalVariableCase,      value: lower_case }
+  - { key: readability-identifier-naming.PrivateMemberCase,      value: lower_case }
+  - { key: readability-identifier-naming.PrivateMemberSuffix,    value: _          }
+  - { key: readability-identifier-naming.ProtectedMemberCase,    value: lower_case }
+  - { key: readability-identifier-naming.ProtectedMemberSuffix,  value: _          }
+  - { key: readability-identifier-naming.PublicMemberCase,       value: lower_case }
+  - { key: readability-identifier-naming.EnumConstantCase,       value: CamelCase  }
+  - { key: readability-identifier-naming.EnumConstantPrefix,     value: k          }
+  - { key: readability-identifier-naming.ConstexprVariableCase,  value: CamelCase  }
+  - { key: readability-identifier-naming.ConstexprVariablePrefix, value: k         }
+  - { key: readability-identifier-naming.GlobalConstantCase,     value: CamelCase  }
+  - { key: readability-identifier-naming.GlobalConstantPrefix,   value: k          }
+  - { key: readability-identifier-naming.StaticConstantCase,     value: CamelCase  }
+  - { key: readability-identifier-naming.StaticConstantPrefix,   value: k          }
+  - { key: readability-identifier-naming.MacroDefinitionCase,    value: UPPER_CASE }

@@ -41,6 +41,7 @@ Le `Makefile` racine pilote CMake : `make help` liste toutes les cibles.
 make            # configure (si besoin) et compile dans build/
 make release    # compile en Release dans build-release/
 make rebuild    # repart de zéro
+make lint       # vérifie la convention de nommage (clang-tidy, voir .clang-tidy)
 ```
 
 Ou directement avec CMake :
@@ -120,12 +121,13 @@ Le workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) s'exécute à
 et sur chaque pull request :
 
 - **build** : GCC et Clang, Debug et Release, avec `-Wall -Wextra -Wpedantic -Werror` ;
+- **lint** : convention de nommage Google vérifiée par clang-tidy (`make lint`, voir [`.clang-tidy`](.clang-tidy)) ;
 - **e2e** : *désactivé en CI pour l'instant* (job commenté). Le noyau des runners GitHub n'a pas de
   paquet `linux-modules-extra` correspondant, donc le module `vcan` n'y est pas disponible.
   Lancer ces tests en local avec `sudo make vcan-up && make e2e`.
 
 Toutes les étapes tournent dans l'image définie par [`docker/Dockerfile`](docker/Dockerfile)
-(Ubuntu 24.04, CMake, Ninja, GCC, Clang, can-utils). Pour les tests e2e, le module noyau `vcan`
+(Ubuntu 24.04, CMake, Ninja, GCC, Clang, clang-tidy, can-utils). Pour les tests e2e, le module noyau `vcan`
 doit être chargé sur l'hôte, car un conteneur partage le noyau de l'hôte. Pour reproduire la CI en
 local (`podman` s'utilise de la même façon) :
 
