@@ -48,38 +48,38 @@ public:
     void DetachFromAll();
 
     // True once the master has configured every initialisation object
-    bool isInitialized() const;
+    bool IsInitialized() const;
 
     // Sends an SDO frame: on 0x600 + nodeID if isUpload, on 0x580 + nodeID otherwise
-    bool sendSDOFrame(std::vector<uint8_t> &dataframe, uint8_t length, bool isUpload);
+    bool SendSdoFrame(std::vector<uint8_t> &dataframe, uint8_t length, bool isUpload);
 
     // ---- Used by SimulatedCanOpenCoreListener -----------------------------------------------
 
-    void setCurrentNmtState(NmtState state);
-    void storeHeartbeat(uint32_t heartbeatValue);
+    void SetCurrentNmtState(NmtState state);
+    void StoreHeartbeat(uint32_t heartbeatValue);
 
-    bool isProducerHeartbeatInitialized() const;
-    void setProducerHeartbeatInitializedToDone();
-    bool isDeviceTypeInitialized() const;
-    void setDeviceTypeInitializedToDone();
-    bool isVendorIDInitialized() const;
-    void setVendorIDInitializedToDone();
-    bool isProductCodeInitialized() const;
-    void setProductCodeInitializedToDone();
-    bool isRevisionNumberInitialized() const;
-    void setRevisionNumberInitializedToDone();
-    bool isSerialNumberInitialized() const;
-    void setSerialNumberInitializedToDone();
+    bool IsProducerHeartbeatInitialized() const;
+    void SetProducerHeartbeatInitializedToDone();
+    bool IsDeviceTypeInitialized() const;
+    void SetDeviceTypeInitializedToDone();
+    bool IsVendorIdInitialized() const;
+    void SetVendorIdInitializedToDone();
+    bool IsProductCodeInitialized() const;
+    void SetProductCodeInitializedToDone();
+    bool IsRevisionNumberInitialized() const;
+    void SetRevisionNumberInitializedToDone();
+    bool IsSerialNumberInitialized() const;
+    void SetSerialNumberInitializedToDone();
 
 private:
-    bool initializeSocket(const char *can_interface);
-    bool sendBootSequence();
-    bool sendBootUpMessage();
-    void sendHeartbeat();
+    bool InitializeSocket(const char *can_interface);
+    bool SendBootSequence();
+    bool SendBootUpMessage();
+    void SendHeartbeat();
     // Waits for a frame on the CAN socket and returns the matching event (owned by the caller)
-    ISimulatedCanOpenEvent *readData();
+    ISimulatedCanOpenEvent *ReadData();
     // Clears running and wakes both threads up, without waiting for them
-    void requestStop();
+    void RequestStop();
 
     struct sockaddr_can addr;
     UniqueFd socket_fd;         // raw CAN socket, closed automatically

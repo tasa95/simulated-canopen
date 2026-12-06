@@ -42,15 +42,15 @@ class AppExample : public ISimulatedCanOpenObserver {
         explicit AppExample(const char* canInterface = CAN_IFACE, uint8_t nodeID = NODE_ID);
         ~AppExample();
 
-        void startCanOpenSimulator();
-        void attachCanOpenSimulatorSubscriber(std::shared_ptr<ISimulatedCanOpenObserver> observer);
+        void StartCanOpenSimulator();
+        void AttachCanOpenSimulatorSubscriber(std::shared_ptr<ISimulatedCanOpenObserver> observer);
 
         void Start();
         void Close();
         void WaitUntilSimulatedCanOpenIsRunning();
         void Update(std::shared_ptr<ISimulatedCanOpenEvent> event) override;
-        void addTestFrame(std::shared_ptr<FrameTest> frameTest);
-        std::vector<std::shared_ptr<FrameTest>> getFrameTests();
+        void AddTestFrame(std::shared_ptr<FrameTest> frameTest);
+        std::vector<std::shared_ptr<FrameTest>> GetFrameTests();
 
     private:
         std::shared_ptr<SimulatedCanOpen> simulatedCanOpen;

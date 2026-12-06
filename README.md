@@ -87,9 +87,9 @@ L'exemple n'est compilé que lorsque SimulatedCanOpen est le projet principal
 class MyTestObserver : public ISimulatedCanOpenObserver {
 public:
     void Update(std::shared_ptr<ISimulatedCanOpenEvent> event) override {
-        if (event->getType() == getFrameEventAsInteger(FrameEvent::kSdo)) {
+        if (event->GetType() == FrameEventToInteger(FrameEvent::kSdo)) {
             auto* sdo = dynamic_cast<SdoFrameReceivedEvent*>(event.get());
-            // sdo->getData() : les 8 octets, sdo->getFrameCanId() : 0x600 (requête) ou 0x580 (réponse)
+            // sdo->GetData() : les 8 octets, sdo->GetFrameCanId() : 0x600 (requête) ou 0x580 (réponse)
         }
     }
 };

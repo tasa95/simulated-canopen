@@ -20,15 +20,15 @@ public:
     UniqueFd(UniqueFd &&other) noexcept;
     UniqueFd &operator=(UniqueFd &&other) noexcept;
 
-    int get() const noexcept;
-    bool valid() const noexcept;
+    int Get() const noexcept;
+    bool IsValid() const noexcept;
     explicit operator bool() const noexcept;
 
     // Gives the descriptor up without closing it: the caller becomes responsible for it
-    int release() noexcept;
+    int Release() noexcept;
 
     // Closes the current descriptor, if any, and takes ownership of fd
-    void reset(int fd = -1) noexcept;
+    void Reset(int fd = -1) noexcept;
 
 private:
     int fd_ = -1;

@@ -12,7 +12,7 @@ enum class NmtState : uint8_t
 
 };
 
-constexpr uint8_t getNMTStateAsInteger(NmtState state) {
+constexpr uint8_t NmtStateToInteger(NmtState state) {
     return static_cast<uint8_t>(state);
 }
 

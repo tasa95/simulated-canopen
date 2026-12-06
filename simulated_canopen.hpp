@@ -54,10 +54,10 @@ public:
     void DetachFromAll() override;
 
     // True once the master has configured every initialisation object
-    bool isInitialized() const;
+    bool IsInitialized() const;
 
     // Sends an SDO frame: on 0x600 + nodeID if isUpload, on 0x580 + nodeID otherwise
-    bool sendSDOFrame(std::vector<uint8_t> &dataframe, uint8_t length, bool isUpload);
+    bool SendSdoFrame(std::vector<uint8_t> &dataframe, uint8_t length, bool isUpload);
 
 private:
     std::unique_ptr<SimulatedCanOpenImpl> impl_;

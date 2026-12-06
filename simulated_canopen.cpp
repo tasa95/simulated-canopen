@@ -33,10 +33,10 @@ void SimulatedCanOpen::DetachFromAll() {
     impl_->DetachFromAll();
 }
 
-bool SimulatedCanOpen::isInitialized() const {
-    return impl_->isInitialized();
+bool SimulatedCanOpen::IsInitialized() const {
+    return impl_->IsInitialized();
 }
 
-bool SimulatedCanOpen::sendSDOFrame(std::vector<uint8_t> &dataframe, uint8_t length, bool isUpload) {
-    return impl_->sendSDOFrame(dataframe, length, isUpload);
+bool SimulatedCanOpen::SendSdoFrame(std::vector<uint8_t> &dataframe, uint8_t length, bool isUpload) {
+    return impl_->SendSdoFrame(dataframe, length, isUpload);
 }

@@ -8,8 +8,8 @@
 class NmtFrameReceivedEvent : public ISimulatedCanOpenEvent {
 public:
     NmtFrameReceivedEvent(NmtMessage nmtMessage);
-    uint8_t getType() override;
-    const NmtMessage& getData() const;
+    uint8_t GetType() override;
+    const NmtMessage& GetData() const;
 
 private:
     NmtMessage m_nmtMessage;

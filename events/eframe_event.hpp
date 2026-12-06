@@ -4,7 +4,7 @@
 enum class FrameEvent : uint8_t { kPdo = 0, kSdo = 1, kNmtMessage = 2, kError = 3 };
 
 
-constexpr uint8_t getFrameEventAsInteger(FrameEvent event) {
+constexpr uint8_t FrameEventToInteger(FrameEvent event) {
     return static_cast<uint8_t>(event);
 }
 

@@ -30,7 +30,7 @@ int main(int argc, char* argv[]) {
     std::future<bool> frameReceived = frameTest->framePromise.get_future();
 
     AppExample app(canInterface, NODE_ID);
-    app.addTestFrame(frameTest);
+    app.AddTestFrame(frameTest);
     app.Start();
 
     std::cout << "Waiting for SDO request 0x2F 0x1000 on " << canInterface << "..." << std::endl;

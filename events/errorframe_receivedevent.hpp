@@ -8,7 +8,7 @@ class ErrorFrameReceivedEvent : public ISimulatedCanOpenEvent
 {
 public:
     ErrorFrameReceivedEvent();
-    uint8_t getType() override;
+    uint8_t GetType() override;
 };
 
 #endif // ERRORFRAME_RECEIVEDEVENT_HPP

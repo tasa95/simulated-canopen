@@ -5,6 +5,6 @@ ErrorFrameReceivedEvent::ErrorFrameReceivedEvent(){
 }
 
 
-uint8_t ErrorFrameReceivedEvent::getType(){
-    return getFrameEventAsInteger(FrameEvent::kError);
+uint8_t ErrorFrameReceivedEvent::GetType(){
+    return FrameEventToInteger(FrameEvent::kError);
 }

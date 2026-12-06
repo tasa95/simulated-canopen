@@ -6,35 +6,35 @@
 UniqueFd::UniqueFd(int fd) noexcept : fd_(fd) {}
 
 UniqueFd::~UniqueFd() {
-    reset();
+    Reset();
 }
 
-UniqueFd::UniqueFd(UniqueFd &&other) noexcept : fd_(other.release()) {}
+UniqueFd::UniqueFd(UniqueFd &&other) noexcept : fd_(other.Release()) {}
 
 UniqueFd &UniqueFd::operator=(UniqueFd &&other) noexcept {
     if (this != &other) {
-        reset(other.release());
+        Reset(other.Release());
     }
     return *this;
 }
 
-int UniqueFd::get() const noexcept {
+int UniqueFd::Get() const noexcept {
     return fd_;
 }
 
-bool UniqueFd::valid() const noexcept {
+bool UniqueFd::IsValid() const noexcept {
     return fd_ >= 0;
 }
 
 UniqueFd::operator bool() const noexcept {
-    return valid();
+    return IsValid();
 }
 
-int UniqueFd::release() noexcept {
+int UniqueFd::Release() noexcept {
     return std::exchange(fd_, -1);
 }
 
-void UniqueFd::reset(int fd) noexcept {
+void UniqueFd::Reset(int fd) noexcept {
     if (fd_ >= 0) {
         ::close(fd_);
     }

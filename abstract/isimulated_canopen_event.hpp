@@ -5,6 +5,6 @@
 class ISimulatedCanOpenEvent {
    public:
     virtual ~ISimulatedCanOpenEvent() = default;
-    virtual uint8_t getType() = 0;
+    virtual uint8_t GetType() = 0;
 };
 #endif  // ISIMULATED_CAN_OPEN_EVENT_HPP

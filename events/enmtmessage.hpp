@@ -10,7 +10,7 @@ enum class NmtMessage : uint8_t {
   kResetComm = 130,
 };
 
-constexpr uint8_t getNMTMessageAsInteger(NmtMessage message) {
+constexpr uint8_t NmtMessageToInteger(NmtMessage message) {
     return static_cast<uint8_t>(message);
 }
 

@@ -31,10 +31,10 @@ thread_local const SimulatedCanOpenImpl *currentThreadNode = nullptr;
 }
 
 SimulatedCanOpenImpl::SimulatedCanOpenImpl(const char *can_interface, uint8_t nodeID) : nodeID(nodeID) {
-    if (!initializeSocket(can_interface)) {
+    if (!InitializeSocket(can_interface)) {
         std::cerr << "Failed to initialize CAN socket" << std::endl;
     }
-    wake_fd.reset(eventfd(0, EFD_CLOEXEC | EFD_NONBLOCK));
+    wake_fd.Reset(eventfd(0, EFD_CLOEXEC | EFD_NONBLOCK));
     if (!wake_fd) {
         std::cerr << "Failed to create the wake-up eventfd" << std::endl;
     }
@@ -51,7 +51,7 @@ SimulatedCanOpenImpl::~SimulatedCanOpenImpl(){
     Detach(coreListener.get());
 }
     
-bool SimulatedCanOpenImpl::initializeSocket(const char *can_interface){
+bool SimulatedCanOpenImpl::InitializeSocket(const char *can_interface){
     // if_nametoindex() gives the interface index directly: no SIOCGIFINDEX ioctl, hence no copy
     // of the name into the fixed-size ifr_name buffer (IFNAMSIZ = 16 bytes). It also rejects
     // names that are too long.
@@ -72,7 +72,7 @@ bool SimulatedCanOpenImpl::initializeSocket(const char *can_interface){
     addr.can_family = AF_CAN;
     addr.can_ifindex = static_cast<int>(ifindex);
 
-    if (bind(sock.get(), (struct sockaddr *)&addr, sizeof(addr)) < 0) {
+    if (bind(sock.Get(), (struct sockaddr *)&addr, sizeof(addr)) < 0) {
         std::cerr << "Error in socket bind" << std::endl;
         return false;
     }
@@ -80,7 +80,7 @@ bool SimulatedCanOpenImpl::initializeSocket(const char *can_interface){
     return true;
 }
 
-void SimulatedCanOpenImpl::sendHeartbeat()
+void SimulatedCanOpenImpl::SendHeartbeat()
 {
     if (!socket_fd) {
         std::cerr << "Socket not initialized" << std::endl;
@@ -93,7 +93,7 @@ void SimulatedCanOpenImpl::sendHeartbeat()
     frame.can_dlc = 1;                      // Heartbeat message has 1 byte of data
     frame.data[0] = static_cast<uint8_t>(currentNmtState.load());
 
-    if (write(socket_fd.get(), &frame, sizeof(frame)) != sizeof(frame)) {
+    if (write(socket_fd.Get(), &frame, sizeof(frame)) != sizeof(frame)) {
         std::cerr << "Error while sending Heartbeat frame" << std::endl;
         std::cerr << "Cannot send heartbeat" << std::endl;
         return;
@@ -113,7 +113,7 @@ bool SimulatedCanOpenImpl::Start(){
     if (readingThread.joinable())
         readingThread.join();
 
-    if (!sendBootSequence()) {
+    if (!SendBootSequence()) {
         std::cerr << "Cannot boot device" << std::endl;
         return false;
     }
@@ -124,7 +124,7 @@ bool SimulatedCanOpenImpl::Start(){
         std::unique_lock<std::mutex> lock(stopMutex);
         while (running.load()) {
             lock.unlock();
-            sendHeartbeat();
+            SendHeartbeat();
             lock.lock();
             // Interruptible sleep: Stop() wakes it up through stopCv
             stopCv.wait_for(lock, std::chrono::milliseconds(heartbeat.load()),
@@ -134,7 +134,7 @@ bool SimulatedCanOpenImpl::Start(){
     readingThread = std::thread([this]() {
         currentThreadNode = this;
         while (running.load()) {
-            std::shared_ptr<ISimulatedCanOpenEvent> event(readData());
+            std::shared_ptr<ISimulatedCanOpenEvent> event(ReadData());
             if (!running.load()) {
                 break;  // woken up by Stop()
             }
@@ -145,8 +145,8 @@ bool SimulatedCanOpenImpl::Start(){
 }
 
 
-bool SimulatedCanOpenImpl::sendBootSequence() {
-    if (!sendBootUpMessage()) {
+bool SimulatedCanOpenImpl::SendBootSequence() {
+    if (!SendBootUpMessage()) {
         std::cerr << "Failed to send Boot-up message" << std::endl;
         return false;
     }
@@ -156,7 +156,7 @@ bool SimulatedCanOpenImpl::sendBootSequence() {
     return true;
 }
 
-bool SimulatedCanOpenImpl::sendBootUpMessage() {
+bool SimulatedCanOpenImpl::SendBootUpMessage() {
     if (!socket_fd) {
         std::cerr << "Socket not initialized" << std::endl;
         return false;
@@ -168,7 +168,7 @@ bool SimulatedCanOpenImpl::sendBootUpMessage() {
     frame.can_dlc = 1;                      // Boot-up message has 1 byte of data
     frame.data[0] = 0x00;                   // Boot-up message data is 0x00
 
-    if (write(socket_fd.get(), &frame, sizeof(frame)) != sizeof(frame)) {
+    if (write(socket_fd.Get(), &frame, sizeof(frame)) != sizeof(frame)) {
         std::cerr << "Error while sending Boot-up frame" << std::endl;
         return false;
     }
@@ -178,82 +178,82 @@ bool SimulatedCanOpenImpl::sendBootUpMessage() {
 
 }
 
-bool SimulatedCanOpenImpl::isProducerHeartbeatInitialized() const {
+bool SimulatedCanOpenImpl::IsProducerHeartbeatInitialized() const {
     return producer_heartbeat_initialized.load();
 }
 
-void SimulatedCanOpenImpl::storeHeartbeat(uint32_t heartbeatValue){
+void SimulatedCanOpenImpl::StoreHeartbeat(uint32_t heartbeatValue){
     heartbeat.store(heartbeatValue);
 }
 
-void SimulatedCanOpenImpl::setProducerHeartbeatInitializedToDone() {
+void SimulatedCanOpenImpl::SetProducerHeartbeatInitializedToDone() {
     producer_heartbeat_initialized.store(true);
 }
 
-bool SimulatedCanOpenImpl::isDeviceTypeInitialized() const {
+bool SimulatedCanOpenImpl::IsDeviceTypeInitialized() const {
     return device_type_initialized.load();
 }
 
-void SimulatedCanOpenImpl::setDeviceTypeInitializedToDone() {
+void SimulatedCanOpenImpl::SetDeviceTypeInitializedToDone() {
     device_type_initialized.store(true);
 }
 
-bool SimulatedCanOpenImpl::isVendorIDInitialized() const {
+bool SimulatedCanOpenImpl::IsVendorIdInitialized() const {
     return vendor_id_initialized.load();
 }
 
-void SimulatedCanOpenImpl::setVendorIDInitializedToDone() {
+void SimulatedCanOpenImpl::SetVendorIdInitializedToDone() {
     vendor_id_initialized.store(true);
 }
 
-bool SimulatedCanOpenImpl::isProductCodeInitialized() const {
+bool SimulatedCanOpenImpl::IsProductCodeInitialized() const {
     return product_code_initialized.load();
 }
 
-void SimulatedCanOpenImpl::setProductCodeInitializedToDone() {
+void SimulatedCanOpenImpl::SetProductCodeInitializedToDone() {
     product_code_initialized.store(true);
 }
 
-bool SimulatedCanOpenImpl::isRevisionNumberInitialized() const {
+bool SimulatedCanOpenImpl::IsRevisionNumberInitialized() const {
     return revision_number_initialized.load();
 }
 
-void SimulatedCanOpenImpl::setRevisionNumberInitializedToDone() {
+void SimulatedCanOpenImpl::SetRevisionNumberInitializedToDone() {
     revision_number_initialized.store(true);
 
 }
 
-bool SimulatedCanOpenImpl::isSerialNumberInitialized() const {
+bool SimulatedCanOpenImpl::IsSerialNumberInitialized() const {
     return serial_number_initialized.load();
 }
 
-void SimulatedCanOpenImpl::setSerialNumberInitializedToDone() {
+void SimulatedCanOpenImpl::SetSerialNumberInitializedToDone() {
     serial_number_initialized.store(true);
 }
 
-bool SimulatedCanOpenImpl::isInitialized() const {
-    return isProducerHeartbeatInitialized() && isDeviceTypeInitialized() && isVendorIDInitialized() &&
-           isProductCodeInitialized() && isRevisionNumberInitialized();
+bool SimulatedCanOpenImpl::IsInitialized() const {
+    return IsProducerHeartbeatInitialized() && IsDeviceTypeInitialized() && IsVendorIdInitialized() &&
+           IsProductCodeInitialized() && IsRevisionNumberInitialized();
 }
 
-ISimulatedCanOpenEvent* SimulatedCanOpenImpl::readData() {
+ISimulatedCanOpenEvent* SimulatedCanOpenImpl::ReadData() {
     struct can_frame frame;
     fd_set read_fds;
 
     struct timeval timeout;
 
     FD_ZERO(&read_fds);
-    FD_SET(socket_fd.get(), &read_fds);
+    FD_SET(socket_fd.Get(), &read_fds);
     if (wake_fd) {
-        FD_SET(wake_fd.get(), &read_fds);
+        FD_SET(wake_fd.Get(), &read_fds);
     }
-    const int max_fd = std::max(socket_fd.get(), wake_fd.get());
+    const int max_fd = std::max(socket_fd.Get(), wake_fd.Get());
 
     timeout.tv_sec = 10;  // 1 second timeout
     timeout.tv_usec = 0;
 
     int ret = select(max_fd + 1, &read_fds, NULL, NULL, &timeout);
-    if (ret > 0 && wake_fd && FD_ISSET(wake_fd.get(), &read_fds)) {
+    if (ret > 0 && wake_fd && FD_ISSET(wake_fd.Get(), &read_fds)) {
         // Woken up by Stop(): no frame to read
         return new ErrorFrameReceivedEvent();
     }
@@ -263,7 +263,7 @@ ISimulatedCanOpenEvent* SimulatedCanOpenImpl::readData() {
         return dynamic_cast<ISimulatedCanOpenEvent *>(frame);
     }
     std::vector<uint8_t> response;
-    if (read(socket_fd.get(), &frame, sizeof(frame)) != sizeof(frame)) {
+    if (read(socket_fd.Get(), &frame, sizeof(frame)) != sizeof(frame)) {
         // std::cerr << "Error while reading SDO response" << std::endl;
         auto frame =  new ErrorFrameReceivedEvent ();
         return dynamic_cast<ISimulatedCanOpenEvent *>(frame);
@@ -309,7 +309,7 @@ ISimulatedCanOpenEvent* SimulatedCanOpenImpl::readData() {
         return dynamic_cast<ISimulatedCanOpenEvent *>(unknownFrame);
 }
 
-bool SimulatedCanOpenImpl::sendSDOFrame(std::vector<uint8_t> &dataframe, uint8_t length, bool isUpload) {
+bool SimulatedCanOpenImpl::SendSdoFrame(std::vector<uint8_t> &dataframe, uint8_t length, bool isUpload) {
     if (!socket_fd) {
         std::cerr << "Socket not initialized" << std::endl;
         return false;
@@ -336,7 +336,7 @@ bool SimulatedCanOpenImpl::sendSDOFrame(std::vector<uint8_t> &dataframe, uint8_t
     }
     std::cout << std::dec << std::setfill(' ') << std::endl;
 
-    if (write(socket_fd.get(), &frame, sizeof(frame)) != sizeof(frame)) {
+    if (write(socket_fd.Get(), &frame, sizeof(frame)) != sizeof(frame)) {
         std::cerr << "Error while sending SDO frame" << std::endl;
         return false;
     }
@@ -345,11 +345,11 @@ bool SimulatedCanOpenImpl::sendSDOFrame(std::vector<uint8_t> &dataframe, uint8_t
     return true;
 }
 
-void SimulatedCanOpenImpl::setCurrentNmtState(NmtState state){
+void SimulatedCanOpenImpl::SetCurrentNmtState(NmtState state){
     currentNmtState.store(state);
 }
 
-void SimulatedCanOpenImpl::requestStop(){
+void SimulatedCanOpenImpl::RequestStop(){
     {
         // Change running under stopMutex so that the heartbeat thread cannot miss the notification
         std::lock_guard<std::mutex> lock(stopMutex);
@@ -358,7 +358,7 @@ void SimulatedCanOpenImpl::requestStop(){
     stopCv.notify_all();
     if (wake_fd) {
         const uint64_t one = 1;
-        if (write(wake_fd.get(), &one, sizeof(one)) != sizeof(one)) {
+        if (write(wake_fd.Get(), &one, sizeof(one)) != sizeof(one)) {
             std::cerr << "Failed to wake the reading thread up" << std::endl;
         }
     }
@@ -367,11 +367,11 @@ void SimulatedCanOpenImpl::requestStop(){
 void SimulatedCanOpenImpl::Stop(){
     if (currentThreadNode == this) {
         // Called from an observer: a thread cannot join itself
-        requestStop();
+        RequestStop();
         return;
     }
     std::lock_guard<std::mutex> lock(lifecycleMutex);
-    requestStop();
+    RequestStop();
     if (heartbeatThread.joinable())
         heartbeatThread.join();
     if (readingThread.joinable())
@@ -379,7 +379,7 @@ void SimulatedCanOpenImpl::Stop(){
     // Consume the wake-up so that a later Start() does not return from select() immediately
     if (wake_fd) {
         uint64_t value;
-        if (read(wake_fd.get(), &value, sizeof(value)) < 0) {
+        if (read(wake_fd.Get(), &value, sizeof(value)) < 0) {
             // EAGAIN: nothing to consume
         }
     }
