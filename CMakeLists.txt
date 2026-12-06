@@ -22,7 +22,8 @@ add_library(${PROJECT_NAME})
 
 target_sources(${PROJECT_NAME} PRIVATE
     simulated_canopen.cpp
-    simulated_canopen_core_listener.cpp
+    internal/simulated_canopen_impl.cpp
+    internal/simulated_canopen_core_listener.cpp
     simulated_canopen_subject.cpp
     events/nmtframe_receivedevent.cpp
     events/pdoframe_receivedevent.cpp

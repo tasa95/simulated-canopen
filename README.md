@@ -143,8 +143,10 @@ docker run --rm --cap-add=NET_ADMIN -v "$PWD":/src -w /src simulated-canopen-ci 
 ```
 abstract/            interfaces Observer / Subject / Event
 events/              événements par type de trame (SDO, PDO, NMT, erreur) et enums CANopen
-simulated_canopen.*  nœud simulé : socket CAN, boot-up, heartbeat, lecture des trames
-simulated_canopen_core_listener.*  réponses du nœud (états NMT, SDO d'initialisation)
+simulated_canopen.*  API publique du nœud simulé (façade pimpl, seul en-tête à inclure)
+internal/            implémentation, non exposée aux utilisateurs :
+  simulated_canopen_impl.*           socket CAN, boot-up, heartbeat, lecture des trames
+  simulated_canopen_core_listener.*  réponses du nœud (états NMT, SDO d'initialisation)
 simulated_canopen_subject.*        liste des observateurs
 unique_fd.hpp                      RAII d'un descripteur de fichier (socket CAN, eventfd)
 example/             application d'exemple utilisée par le test e2e

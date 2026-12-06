@@ -2,8 +2,8 @@
 #include "events/pdoframe_receivedevent.hpp"
 #include "events/sdoframe_receivedevent.hpp"
 #include "events/eframe_event.hpp"
-#include "simulated_canopen.hpp"
-#include "simulated_canopen_core_listener.hpp"
+#include "internal/simulated_canopen_impl.hpp"
+#include "internal/simulated_canopen_core_listener.hpp"
 #include <chrono>
 #include <cstdint>
 #include <iostream>
@@ -11,7 +11,7 @@
 #include <string>
 #include <thread>
 
-SimulatedCanOpenCoreListener::SimulatedCanOpenCoreListener(SimulatedCanOpen &node) : node_(node) {}
+SimulatedCanOpenCoreListener::SimulatedCanOpenCoreListener(SimulatedCanOpenImpl &node) : node_(node) {}
 
 void SimulatedCanOpenCoreListener::Update(std::shared_ptr<ISimulatedCanOpenEvent> event) {
     // Handle the event
