@@ -18,6 +18,10 @@ void SimulatedCanOpenCoreListener::Update(std::shared_ptr<ISimulatedCanOpenEvent
     switch(event->getType()) {
         case static_cast<uint8_t>(eFrameEvent::NMT_MESSAGE):{
             NMTFrameReceivedEvent *NmtEvent = dynamic_cast<NMTFrameReceivedEvent*>(event.get());
+            if (!NmtEvent) {
+                // getType() says NMT but the event is of another class: ignore it
+                break;
+            }
             if(NmtEvent->getData() == eNMTMessage::kNMT_OP )
             {
                 node_.setCurrentNmtState(eNMTStateEnum::kOPERATIONAL);
