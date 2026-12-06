@@ -10,9 +10,8 @@
 #include <sys/types.h>
 #include <termios.h>
 #include <unistd.h>
-#include <sys/ioctl.h>
+#include <sys/eventfd.h>
 #include <vector>
-#include "simulated_canopen_singleton.hpp"
 #include <cstdint>
 #include "events/pdoframe_receivedevent.hpp"
 #include "events/sdoframe_receivedevent.hpp"
@@ -20,69 +19,65 @@
 #include "events/errorframe_receivedevent.hpp"
 #include <thread>
 #include <algorithm>
-#include <list>
 #include "events/eframe_event.hpp"
 #include "abstract/isimulated_canopen_event.hpp"
 
 
+namespace {
+// Node whose heartbeat or reading thread is the current thread (nullptr on any other thread).
+// Lets Stop() detect that it is called from one of the node's own threads without reading the
+// std::thread objects, which Start() may still be assigning when the thread starts running.
+thread_local const SimulatedCanOpen *currentThreadNode = nullptr;
+}
 
 SimulatedCanOpen::SimulatedCanOpen(const char *can_interface, uint8_t nodeID) : socket_fd(-1), nodeID(nodeID) {
     if (!initializeSocket(can_interface)) {
         std::cerr << "Failed to initialize CAN socket" << std::endl;
     }
-    producer_heartbeat_initialized.store(false);
-    vendor_id_initialized.store(false);
-    product_code_initialized.store(false);
-        initialized.store(false);
-        revision_number_initialized.store(false);
-        serial_number_initialized.store(false);
-        device_type_initialized.store(false);
-        heartbeat.store(250);
-    coreListener = std::make_shared<SimulatedCanOpenCoreListener>();
+    wake_fd = eventfd(0, EFD_CLOEXEC | EFD_NONBLOCK);
+    if (wake_fd < 0) {
+        std::cerr << "Failed to create the wake-up eventfd" << std::endl;
+    }
+    coreListener = std::make_shared<SimulatedCanOpenCoreListener>(*this);
     Attach(coreListener.get());
-
 }
 
 SimulatedCanOpen::~SimulatedCanOpen(){
     std::wcout << "Destruct CanClient";
-    running.store(false);
+    // Stop, wake up and join the threads first: they use the socket, which can only be closed
+    // once they are finished (otherwise select()/read() could run on a closed, or reused, fd).
+    Stop();
+    Detach(coreListener.get());
     if (socket_fd >= 0) {
         close(socket_fd);
+        socket_fd = -1;
     }
-    Detach(coreListener.get());
-    if(heartbeatThread.joinable())
-        heartbeatThread.join();
-    if(readingThread.joinable())
-        readingThread.join();
-    if(runningThread.joinable())
-        runningThread.join();
-
-
+    if (wake_fd >= 0) {
+        close(wake_fd);
+        wake_fd = -1;
+    }
 }
     
 bool SimulatedCanOpen::initializeSocket(const char *can_interface){
-    if (if_nametoindex(can_interface) == 0) {
+    // if_nametoindex() gives the interface index directly: no SIOCGIFINDEX ioctl, hence no copy
+    // of the name into the fixed-size ifr_name buffer (IFNAMSIZ = 16 bytes). It also rejects
+    // names that are too long.
+    const unsigned int ifindex = if_nametoindex(can_interface);
+    if (ifindex == 0) {
         std::cerr << "CAN interface " << can_interface << " does not exist" << std::endl;
         return false;
     }
-    
+
     socket_fd = socket(PF_CAN, SOCK_RAW, CAN_RAW);
     if (socket_fd < 0) {
         std::cerr << "Error while opening socket" << std::endl;
-        return false;
-    }
-
-    struct ifreq ifr;
-    std::strcpy(ifr.ifr_name, can_interface);
-    if (ioctl(socket_fd, SIOCGIFINDEX, &ifr) < 0) {
-        std::cerr << "Error getting interface index for " << can_interface << std::endl;
-        close(socket_fd);
+        socket_fd = -1;
         return false;
     }
 
     std::memset(&addr, 0, sizeof(addr));
     addr.can_family = AF_CAN;
-    addr.can_ifindex = ifr.ifr_ifindex;
+    addr.can_ifindex = static_cast<int>(ifindex);
 
     if (bind(socket_fd, (struct sockaddr *)&addr, sizeof(addr)) < 0) {
         std::cerr << "Error in socket bind" << std::endl;
@@ -113,33 +108,48 @@ void SimulatedCanOpen::sendHeartbeat()
     }
 }
 
-void SimulatedCanOpen::Start(){
-    std::list<eNMTStateEnum> heartbeatState = {
-        eNMTStateEnum::kOPERATIONAL,
-        eNMTStateEnum::kPRE_OPERATIONAL,
-        eNMTStateEnum::kSTOPPED,
-    };
-    if(!sendBootSequence())
-    {
-        std::cerr << "Cannot boot device" << std::endl;
+bool SimulatedCanOpen::Start(){
+    std::lock_guard<std::mutex> lock(lifecycleMutex);
+    if (running.load()) {
+        std::cerr << "SimulatedCanOpen already started" << std::endl;
+        return false;
     }
-    runningThread = std::thread([this]() {
-        heartbeatThread = std::thread([this]() {
-            while (running.load()) {
-                sendHeartbeat();
-                std::this_thread::sleep_for(std::chrono::milliseconds(heartbeat.load()));
-            }
-        });
-        readingThread = std::thread([this]() {
-            while (running.load()) {
-                std::shared_ptr<ISimulatedCanOpenEvent> event = std::shared_ptr<ISimulatedCanOpenEvent>(readData());
-                delegateSimulatedCanOpenSubject.Notify(event);
+    // Threads of a previous run (stopped with Stop()) must be joined before the
+    // std::thread objects are reassigned: assigning a joinable thread calls std::terminate.
+    if (heartbeatThread.joinable())
+        heartbeatThread.join();
+    if (readingThread.joinable())
+        readingThread.join();
 
-            }
-        });
-            
-            std::this_thread::sleep_for(std::chrono::microseconds(100));  // Adjust the sleep duration as needed
+    if (!sendBootSequence()) {
+        std::cerr << "Cannot boot device" << std::endl;
+        return false;
+    }
+    // Both threads are created here, on the calling thread: the std::thread objects are only
+    // ever written by Start() and joined by the destructor, never concurrently.
+    heartbeatThread = std::thread([this]() {
+        currentThreadNode = this;
+        std::unique_lock<std::mutex> lock(stopMutex);
+        while (running.load()) {
+            lock.unlock();
+            sendHeartbeat();
+            lock.lock();
+            // Interruptible sleep: Stop() wakes it up through stopCv
+            stopCv.wait_for(lock, std::chrono::milliseconds(heartbeat.load()),
+                            [this]() { return !running.load(); });
+        }
     });
+    readingThread = std::thread([this]() {
+        currentThreadNode = this;
+        while (running.load()) {
+            std::shared_ptr<ISimulatedCanOpenEvent> event(readData());
+            if (!running.load()) {
+                break;  // woken up by Stop()
+            }
+            delegateSimulatedCanOpenSubject.Notify(event);
+        }
+    });
+    return true;
 }
 
 
@@ -252,11 +262,19 @@ ISimulatedCanOpenEvent* SimulatedCanOpen::readData() {
 
     FD_ZERO(&read_fds);
     FD_SET(socket_fd, &read_fds);
+    if (wake_fd >= 0) {
+        FD_SET(wake_fd, &read_fds);
+    }
+    const int max_fd = std::max(socket_fd, wake_fd);
 
     timeout.tv_sec = 10;  // 1 second timeout
     timeout.tv_usec = 0;
 
-    int ret = select(socket_fd + 1, &read_fds, NULL, NULL, &timeout);
+    int ret = select(max_fd + 1, &read_fds, NULL, NULL, &timeout);
+    if (ret > 0 && wake_fd >= 0 && FD_ISSET(wake_fd, &read_fds)) {
+        // Woken up by Stop(): no frame to read
+        return new ErrorFrame_receivedEvent();
+    }
     if (ret <= 0) {
         std::cerr << "Timeout or error while waiting for SDO response" << std::endl;
          auto frame =  new ErrorFrame_receivedEvent ();
@@ -289,8 +307,8 @@ ISimulatedCanOpenEvent* SimulatedCanOpen::readData() {
             response.assign(frame.data, frame.data + frame.can_dlc);
             auto resultFrame = new PDOFrameReceivedEvent(frame.can_id, response);
             return dynamic_cast<ISimulatedCanOpenEvent *>(resultFrame);
-        } else if (frame.can_id == 0x000) {
-            // Handle NMT if needed
+        } else if (frame.can_id == 0x000 && frame.can_dlc >= 1) {
+            // NMT: the command specifier is data[0]; a frame without data is ignored
             response.assign(frame.data, frame.data + frame.can_dlc);
             switch (static_cast<eNMTMessage>(response[0])) {
                 case eNMTMessage::kNMT_OP:
@@ -320,6 +338,11 @@ bool SimulatedCanOpen::sendSDOFrame(std::vector<uint8_t> &dataframe, uint8_t len
         return false;
     }
 
+    if (length > dataframe.size()) {
+        std::cerr << "SDO length exceeds the size of the data" << std::endl;
+        return false;
+    }
+
     struct can_frame frame = {}; // Zero-initialize the structure
     frame.can_id = isUpload ? (0x600 + nodeID) : (0x580 + nodeID);
     frame.can_dlc = length;
@@ -344,8 +367,40 @@ void SimulatedCanOpen::setCurrentNmtState(eNMTStateEnum state){
     currentNmtState.store(state);
 }
 
+void SimulatedCanOpen::requestStop(){
+    {
+        // Change running under stopMutex so that the heartbeat thread cannot miss the notification
+        std::lock_guard<std::mutex> lock(stopMutex);
+        running.store(false);
+    }
+    stopCv.notify_all();
+    if (wake_fd >= 0) {
+        const uint64_t one = 1;
+        if (write(wake_fd, &one, sizeof(one)) != sizeof(one)) {
+            std::cerr << "Failed to wake the reading thread up" << std::endl;
+        }
+    }
+}
+
 void SimulatedCanOpen::Stop(){
-       running.store(false);
+    if (currentThreadNode == this) {
+        // Called from an observer: a thread cannot join itself
+        requestStop();
+        return;
+    }
+    std::lock_guard<std::mutex> lock(lifecycleMutex);
+    requestStop();
+    if (heartbeatThread.joinable())
+        heartbeatThread.join();
+    if (readingThread.joinable())
+        readingThread.join();
+    // Consume the wake-up so that a later Start() does not return from select() immediately
+    if (wake_fd >= 0) {
+        uint64_t value;
+        if (read(wake_fd, &value, sizeof(value)) < 0) {
+            // EAGAIN: nothing to consume
+        }
+    }
 }
 
 

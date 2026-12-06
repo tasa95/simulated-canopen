@@ -3,6 +3,8 @@
 #include "abstract/isimulated_canopen_subject.hpp"
 #include "simulated_canopen_subject.hpp"
 #include <atomic>
+#include <condition_variable>
+#include <mutex>
 #include <linux/can.h>
 #include <linux/can/raw.h>
 #include <vector>
@@ -12,16 +14,19 @@
 
 class SimulatedCanOpen : public ISimulatedCanOpenSubject {
 public:
-    SimulatedCanOpen();
+    // A node needs a CAN interface and a node ID: there is no default constructor
     SimulatedCanOpen(const char *can_interface, uint8_t nodeID);
     
     ~SimulatedCanOpen();
     
 
-    // Starts the simulated CANopen node threads and processes
-    void Start();
+    // Sends the boot-up frame, then starts the heartbeat and reading threads.
+    // Returns false if the node is already running or if the boot-up frame cannot be sent.
+    bool Start();
 
-    // Stops all running threads and cleans up resources
+    // Stops the heartbeat and reading threads and waits for them to finish: once Stop() returns,
+    // no observer is called any more. Called from an observer (i.e. from the reading thread),
+    // it only requests the stop, as a thread cannot join itself.
     void Stop();
 
     // Attaches an observer to receive CANopen events
@@ -96,27 +101,37 @@ public:
     bool sendBootSequence();
     bool sendBootUpMessage();
     bool isInitialized();
+
+private:
+    // Clears running and wakes both threads up, without waiting for them
+    void requestStop();
+public:
     struct sockaddr_can addr;
     int socket_fd;
     uint8_t nodeID;
 
     SimulatedCanOpenSubject delegateSimulatedCanOpenSubject;
     std::shared_ptr<SimulatedCanOpenCoreListener> coreListener;
-    std::atomic<bool> producer_heartbeat_initialized;
-    std::atomic<bool> device_type_initialized;
-    std::atomic<bool> vendor_id_initialized;
-    std::atomic<bool> product_code_initialized;
-    std::atomic<bool> initialized;
-    std::atomic<bool> revision_number_initialized;
-    std::atomic<bool> serial_number_initialized;
-    std::atomic<bool> running;
-    std::thread runningThread;
+    // Before C++20 a default-constructed std::atomic holds an indeterminate value:
+    // every atomic needs an explicit initial value.
+    std::atomic<bool> producer_heartbeat_initialized{false};
+    std::atomic<bool> device_type_initialized{false};
+    std::atomic<bool> vendor_id_initialized{false};
+    std::atomic<bool> product_code_initialized{false};
+    std::atomic<bool> initialized{false};
+    std::atomic<bool> revision_number_initialized{false};
+    std::atomic<bool> serial_number_initialized{false};
+    std::atomic<bool> running{false};
+    std::mutex lifecycleMutex;  // serialises Start() and Stop()
+    std::mutex stopMutex;       // protects the change of running seen by stopCv
+    std::condition_variable stopCv;  // wakes the heartbeat thread up on Stop()
+    int wake_fd{-1};            // eventfd that wakes the reading thread up from select() on Stop()
     std::thread heartbeatThread;
     std::thread readingThread;
-    std::atomic<uint32_t> heartbeat;
+    std::atomic<uint32_t> heartbeat{250};
 
 
-    std::atomic<eNMTStateEnum > currentNmtState;
+    std::atomic<eNMTStateEnum> currentNmtState{eNMTStateEnum::kINITIALIZING};
 
 };
 #endif
